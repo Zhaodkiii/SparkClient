@@ -161,6 +161,14 @@ struct FamilyMedicineCabinetPage: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             MedicalListBottomActionBar(
                 documentKind: Self.uploadDocumentKind,
+                isDemoReadOnly: dependencies.memberContextStore.context.selectedMember?.relationship == "demo",
+                onDemoReadOnlyAttempt: {
+                    dependencies.notificationClient.info(
+                        L10n.text("home.members.demo.read_only", fallback: "当前为演示成员，仅支持查看，不能新增内容"),
+                        title: nil,
+                        source: "medical.demo.read_only"
+                    )
+                },
                 onUploadConfirmed: { files in startMedicineBoxRecognition(files: files) }
             )
         }
@@ -212,6 +220,7 @@ struct FamilyMedicineCabinetPage: View {
                 notificationClient: dependencies.notificationClient,
                 logger: dependencies.logger,
                 onMedicineBoxesChanged: { _ in },
+                isDemoReadOnly: dependencies.memberContextStore.context.selectedMember?.relationship == "demo",
                 archiveMode: .archived
             )
         } label: {

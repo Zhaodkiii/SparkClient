@@ -71,26 +71,26 @@ struct OnboardingFlowView: View {
                     )
                 case .start:
                     
-//                    OnboardingStartStep {
-//                        completeOnboarding()
-//                    }
-                    if currentSession?.isPro == true {
-                        OnboardingStartStep {
-                            completeOnboarding()
-                        }
-                    } else {
-                        OnboardingSubscriptionStep(
-                            offering: onboardingOffering,
-                            isLoading: isLoadingOffering,
-                            onClose: completeOnboarding,
-                            onPurchaseCompleted: { customerInfo in
-                                handlePaywallCustomerInfo(customerInfo, reason: .purchaseCompleted)
-                            },
-                            onRestoreCompleted: { customerInfo in
-                                handlePaywallCustomerInfo(customerInfo, reason: .restoreCompleted)
-                            }
-                        )
+                    OnboardingStartStep {
+                        completeOnboarding()
                     }
+//                    if currentSession?.isPro == true {
+//                        OnboardingStartStep {
+//                            completeOnboarding()
+//                        }
+//                    } else {
+//                        OnboardingSubscriptionStep(
+//                            offering: onboardingOffering,
+//                            isLoading: isLoadingOffering,
+//                            onClose: completeOnboarding,
+//                            onPurchaseCompleted: { customerInfo in
+//                                handlePaywallCustomerInfo(customerInfo, reason: .purchaseCompleted)
+//                            },
+//                            onRestoreCompleted: { customerInfo in
+//                                handlePaywallCustomerInfo(customerInfo, reason: .restoreCompleted)
+//                            }
+//                        )
+//                    }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -114,9 +114,8 @@ struct OnboardingFlowView: View {
         .task(id: paywallLoadTaskID) {
             await loadOnboardingOfferingIfNeeded()
         }
-        // 订阅页由 RevenueCat 的关闭按钮负责退出；不能再叠加外层导航返回按钮，
-        // 否则真实设备上会与 Paywall 顶部控件重叠。
-        .navigationBarBackButtonHidden(step == .start)
+        // 最后一步仍使用引导流程的通用头部，保留系统返回按钮和右滑返回手势。
+        .navigationBarBackButtonHidden(false)
         .toolbar {
 //            ToolbarItem(placement: .navigationBarLeading) {
 //                if step != .profile {
@@ -194,35 +193,24 @@ struct OnboardingFlowView: View {
     @MainActor
     private func bootstrapDefaultMemberIfNeeded() async {
         guard didBootstrapDefaultMember == false else { return }
+        guard currentSession?.isDeviceAccount == true else { return }
         guard memberContextStore.context.members.isEmpty else { return }
         guard let homeDependencies else { return }
 
         didBootstrapDefaultMember = true
 
-        let created = await memberContextStore.addMember(
-            name: "演示",
-            relationship: "self",
-            gender: "male",
-            birthDate: nil
-        )
-        guard let member = created else {
-            didBootstrapDefaultMember = false
-            return
-        }
-        
-        viewModel.complete()
-        onCompleted()
-
         do {
-            _ = try await homeDependencies.memberModuleSetupUseCase.saveModuleSetting(
-                memberID: member.id,
-                moduleCode: MemberSetupModule.medical.rawValue,
-                isEnabled: true,
-                isCompleted: false,
-                displayOrder: MemberSetupModule.medical.displayOrder,
-                summaryText: ""
-            )
-            memberContextStore.select(memberID: member.id)
+            // 演示成员已由服务端预置，只读取并关联固定 ID，不创建本地或服务端新成员。
+            let remoteMembers = try await homeDependencies.medicalQueryAPI.listMembers()
+            guard let member = remoteMembers.first(where: { $0.id == 10 })?.domainModel else {
+                didBootstrapDefaultMember = false
+                return
+            }
+
+            // 名称、关系、性别和 viewer 权限均使用服务端返回值。
+            memberContextStore.upsertAndSelect(member)
+            viewModel.complete()
+            onCompleted()
         } catch {
             didBootstrapDefaultMember = false
         }
@@ -239,7 +227,9 @@ private struct OnboardingSubscriptionStep: View {
     var body: some View {
         Group {
             if let offering {
-                PaywallView(offering: offering, displayCloseButton: true)
+                // 最后一个引导页保留外层通用导航头和系统右滑返回，
+                // 不再让 RevenueCat 额外嵌套一层 NavigationView。
+                PaywallView(offering: offering, displayCloseButton: false)
                     .tint(Color.accentColor)
                     .onRequestedDismissal {
                         onClose()
@@ -263,8 +253,8 @@ private struct OnboardingSubscriptionStep: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        // 让 Paywall 自己的 NavigationView/关闭按钮使用系统安全区，避免
-        // 状态栏时间、Logo 和关闭按钮在刘海屏上发生重叠。
+        // Paywall 内容不再穿透外层导航头的安全区，避免状态栏时间、Logo
+        // 和模板关闭按钮在刘海屏上发生重叠。
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(.systemGroupedBackground))
     }

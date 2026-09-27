@@ -5,6 +5,14 @@ import UniformTypeIdentifiers
 import UIKit
 #endif
 
+func notifyDemoReadOnly(_ notificationClient: any NotificationClient) {
+    notificationClient.info(
+        L10n.text("home.members.demo.read_only", fallback: "当前为演示成员，仅支持查看，不能新增内容"),
+        title: nil,
+        source: "medical.demo.read_only"
+    )
+}
+
 extension MedicalDocumentKind: Identifiable {
     var id: String { rawValue }
 }
@@ -265,6 +273,8 @@ enum MedicalAttachmentUploadAutoPresentation {
 struct MedicalListBottomActionBar: View {
     let documentKind: MedicalDocumentKind
     var isEnabled: Bool = true
+    var isDemoReadOnly: Bool = false
+    var onDemoReadOnlyAttempt: (() -> Void)?
     var onManualAdd: (() -> Void)?
     let onUploadConfirmed: ([MedicalUploadLocalFile]) -> Void
 
@@ -299,7 +309,11 @@ struct MedicalListBottomActionBar: View {
         GeometryReader { proxy in
             HStack(spacing: 12) {
                 Button {
-                    onManualAdd?()
+                    if isDemoReadOnly {
+                        onDemoReadOnlyAttempt?()
+                    } else {
+                        onManualAdd?()
+                    }
                 } label: {
                     Label(documentKind.listManualAddActionTitle ?? "", systemImage: "plus")
                         .font(.headline)
@@ -332,7 +346,11 @@ struct MedicalListBottomActionBar: View {
 
     private func cameraButton(fullWidth: Bool) -> some View {
         Button {
-            showingUploadSheet = true
+            if isDemoReadOnly {
+                onDemoReadOnlyAttempt?()
+            } else {
+                showingUploadSheet = true
+            }
         } label: {
             Label(documentKind.listCameraAddActionTitle, systemImage: "camera.fill")
                 .font(.headline)

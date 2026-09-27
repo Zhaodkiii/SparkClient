@@ -1000,6 +1000,7 @@
 "home.members.gender.unknown" = "Unknown";
 "home.members.hint" = "Provide accurate details so we can personalize health services for this member.";
 "home.members.relationship.self" = "Self";
+"home.members.relationship.demo" = "Demo";
 "home.members.relationship.other" = "Other";
 "home.members.relationship.father" = "Father";
 "home.members.relationship.mother" = "Mother";
@@ -1060,6 +1061,7 @@
 "home.members.share.permission.manage.confirm.title" = "Grant manage permission?";
 "home.members.share.permission.manage.confirm.message" = "They will be able to delete member profiles and medical records. Continue?";
 "home.members.permission_denied" = "You don't have permission to perform this action";
+"home.members.demo.read_only" = "This is a demo member. Viewing is available, but adding content is disabled.";
 "common.confirm" = "Confirm";
 "home.members.share.nearby" = "Nearby devices";
 "home.members.share.nearby.searching" = "Searching for nearby users…";

@@ -881,7 +881,7 @@ private struct ChatToolTracePresentationModel {
                 return measured
             }
         }
-        return max(1, Double(blocks.count) * 0.4)
+        return nil
     }
 }
 

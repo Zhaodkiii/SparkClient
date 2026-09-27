@@ -33,6 +33,7 @@ struct IOS26HomeDashboardView: View {
     @ObservedObject var viewModel: HomeViewModel
     @ObservedObject var taskManager: TaskManager
     let session: UserSession
+    let homeDependencies: HomeFeatureDependencies
     let actionHandler: IOS26HomeDashboardActionHandler
     @ObservedObject var chatListViewModel: ChatListViewModel
 
@@ -68,6 +69,9 @@ struct IOS26HomeDashboardView: View {
                 HomeMedicalDashboardGridSection(
                     cards: viewModel.dashboard?.medical.cards ?? [],
                     selectedMemberID: viewModel.selectedMemberID,
+                    memberContextStore: viewModel.memberContextStoreForBinding,
+                    homeDependencies: homeDependencies,
+                    onSelectMember: viewModel.selectMember,
                     onSelect: handleMedicalDashboardCard,
                     onInterpretReport: { handlePrimaryAction(reportInterpretationItem) },
                     onUploadReport: { handlePrimaryAction(reportUploadItem) }

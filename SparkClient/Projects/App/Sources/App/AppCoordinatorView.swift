@@ -7,6 +7,10 @@ enum AppStoreReviewRequester {
 
     @MainActor
     static func requestIfNeeded() {
+        guard isEligibleLocale else {
+            return
+        }
+
         guard UserDefaults.standard.bool(forKey: didRequestKey) == false else {
             return
         }
@@ -20,6 +24,12 @@ enum AppStoreReviewRequester {
         // 这是应用级状态，不绑定账户；系统评分请求只发起一次。
         UserDefaults.standard.set(true, forKey: didRequestKey)
         SKStoreReviewController.requestReview(in: scene)
+    }
+
+    private static var isEligibleLocale: Bool {
+        let systemInfo = SparkSystemInfo.shared
+        return systemInfo.isMostLikelyMainlandChina
+            && systemInfo.languageCode.lowercased() == "zh"
     }
 }
 

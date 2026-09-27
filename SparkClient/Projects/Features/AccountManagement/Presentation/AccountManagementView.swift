@@ -15,7 +15,7 @@ struct AccountManagementView: View {
                 VStack(spacing: 24) {
                     if let profile = viewModel.profile {
                         AccountProfileSection(profile: profile)
-                        AccountProSubscriptionSection()
+//                        AccountProSubscriptionSection()
                         accountInfoSection(profile)
                     } else if viewModel.isLoadingProfile {
                         ProgressView()

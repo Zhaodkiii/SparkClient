@@ -120,6 +120,8 @@ struct MedicalCasesListPage: View {
                 MedicalListBottomActionBar(
                     documentKind: Self.uploadDocumentKind,
                     isEnabled: defaultMemberID > 0,
+                    isDemoReadOnly: memberContextStore.context.selectedMember?.relationship == "demo",
+                    onDemoReadOnlyAttempt: { notifyDemoReadOnly(notificationClient) },
                     onManualAdd: { showingCreateSheet = true },
                     onUploadConfirmed: { files in startCaseDocumentRecognition(files: files) }
                 )

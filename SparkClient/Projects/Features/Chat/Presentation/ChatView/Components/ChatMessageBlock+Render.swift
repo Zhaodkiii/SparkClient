@@ -55,7 +55,7 @@ extension ChatMessageBlock {
                 toolBlock: self,
                 context: context,
                 tool: tool,
-                wantsResult: shouldShowToolResultContent(context: context, tool: tool)
+                wantsResult: shouldShowToolResultContent
             )
             
             // 5. 知识库卡片列表
@@ -319,20 +319,14 @@ extension ChatMessageBlock {
         )
     }
 
-    /// 在 `deliveryState == .sending` 时，若本工具行后已出现其它块，或 `toolContent` 中已带可展示结果，则视为该次工具调用已结束，应显示结果区。
-    private func shouldShowToolResultContent(context: ChatRenderContext, tool: ChatToolBlockPayload) -> Bool {
-        if context.message.deliveryState != .sending { return true }
-        if let index = context.message.blocks.firstIndex(where: { $0.id == id }),
-           index + 1 < context.message.blocks.count {
+    /// 工具是否完成只看该 Block 的状态，不用整条消息的 deliveryState 推断。
+    private var shouldShowToolResultContent: Bool {
+        switch status {
+        case .ready, .failed:
             return true
+        case .pending, .streaming:
+            return false
         }
-        if let meta = ChatToolRuntimeAttachmentBuilder.makeOperationalMeta(
-            toolName: tool.name,
-            toolContent: tool.content
-        ) {
-            return meta.description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
-        }
-        return false
     }
 
     private func formatDeepThoughtDuration(_ durationMs: Int64?) -> String? {

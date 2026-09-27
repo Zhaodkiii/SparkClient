@@ -24,7 +24,6 @@ struct IOS26TabBarView: View {
     @ObservedObject var accountManagementViewModel: AccountManagementViewModel
     @ObservedObject var aiSettingsViewModel: AISettingsViewModel
     @ObservedObject var versionUpdateCoordinator: AppVersionUpdateCoordinator
-    @ObservedObject var upgradeLoginViewModel: LoginViewModel
     let pushAdapter: PushAdapter
     @ObservedObject var externalMedicalDocumentImportCoordinator: ExternalMedicalDocumentImportCoordinator
     @ObservedObject var launchIntentCoordinator: LaunchIntentCoordinator
@@ -34,7 +33,6 @@ struct IOS26TabBarView: View {
     @ObservedObject private var homeStylePreferenceStore = HomeStylePreferenceStore.shared
     @ObservedObject private var homeSectionPreferenceStore = HomeSectionPreferenceStore.shared
 
-    @State private var showsDeviceAccountUpgradeSheet = false
     @State private var showsChatNoModelAlert = false
     @State private var showsChatAPIKeysSettingsSheet = false
     @State private var pendingKnowledgeDetailDocumentID: UUID?
@@ -96,20 +94,21 @@ struct IOS26TabBarView: View {
                     medicationContainer
                 }
 
-                if homeStylePreferenceStore.style == .classic {
-                    Tab(L10n.text("tab.nutrition"), systemImage: "fork.knife", value: AppRouteStore.RootTab.nutrition) {
-                        nutritionContainer
-                    }
-
-                    Tab(L10n.text("tab.fitness"), systemImage: "figure.run", value: AppRouteStore.RootTab.fitness) {
-                        fitnessContainer
-                    }
-                } else {
+                if homeStylePreferenceStore.style != .classic {
+                    
                     Tab(L10n.text("tab.settings"), systemImage: "gearshape.fill", value: AppRouteStore.RootTab.settings) {
                         settingsContainer
                     }
-
                 }
+//                else {
+//                    Tab(L10n.text("tab.nutrition"), systemImage: "fork.knife", value: AppRouteStore.RootTab.nutrition) {
+//                        nutritionContainer
+//                    }
+//
+//                    Tab(L10n.text("tab.fitness"), systemImage: "figure.run", value: AppRouteStore.RootTab.fitness) {
+//                        fitnessContainer
+//                    }
+//                }
 
                 //            Tab(L10n.text("tab.knowledge"), systemImage: "backpack.fill", value: AppRouteStore.RootTab.knowledge) {
                 //                knowledgeContainer
@@ -148,9 +147,6 @@ struct IOS26TabBarView: View {
         } destination: { route in
             destinationBuilder.destination(route)
         }
-        .sheet(isPresented: $showsDeviceAccountUpgradeSheet) {
-            LoginView(viewModel: upgradeLoginViewModel, mode: .upgradeDeviceAccount)
-        }
         .alert(L10n.text("chat.list.no_available_model.title"), isPresented: $showsChatNoModelAlert) {
             Button(L10n.text("chat.list.no_available_model.action")) {
                 showsChatAPIKeysSettingsSheet = true
@@ -173,12 +169,16 @@ struct IOS26TabBarView: View {
         }
         .onChange(of: session.isDeviceAccount) { _, isDeviceAccount in
             if isDeviceAccount == false {
-                showsDeviceAccountUpgradeSheet = false
+                if case .deviceAccountUpgrade = homeViewModel.activeSheet {
+                    homeViewModel.activeSheet = nil
+                }
             }
         }
         .onChange(of: session.accountID) { _, _ in
             if session.isDeviceAccount == false {
-                showsDeviceAccountUpgradeSheet = false
+                if case .deviceAccountUpgrade = homeViewModel.activeSheet {
+                    homeViewModel.activeSheet = nil
+                }
             }
         }
         .onAppear {
@@ -237,6 +237,15 @@ struct IOS26TabBarView: View {
             ToolbarItem(placement: .topBarLeading) {
                 memberSelectorHeader
             }
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    homeViewModel.activeSheet = .addMember(.create())
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel(L10n.text("home.members.add.title"))
+            }
+            
             healthHomeTrailingToolbar
         case .chat:
             ToolbarItem(placement: .topBarLeading) {
@@ -288,6 +297,14 @@ struct IOS26TabBarView: View {
             ToolbarItem(placement: .topBarLeading) {
                 memberSelectorHeader
             }
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    homeViewModel.activeSheet = .addMember(.create())
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel(L10n.text("home.members.add.title"))
+            }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 medicationPlanToolbarLink
                 medicationBoxToolbarLink
@@ -320,21 +337,35 @@ struct IOS26TabBarView: View {
     private var healthHomeTrailingToolbar: some ToolbarContent {
         switch homeSectionPreferenceStore.section {
         case .dashboard:
-            ToolbarItem(placement: .topBarTrailing) {
-                MainNavigationLink {
-                    SettingsView(
-                        viewModel: settingsViewModel,
-                        aiSettingsViewModel: aiSettingsViewModel,
-                        accountManagementViewModel: accountManagementViewModel,
-                        versionUpdateCoordinator: versionUpdateCoordinator,
-                        memberContextStore: homeDependencies.memberContextStore,
-                        session: session,
-                        showsDeviceAccountUpgradeSheet: $showsDeviceAccountUpgradeSheet
-                    )
-                } label: {
-                    Image(systemName: "gearshape")
+            if session.isDeviceAccount {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        homeViewModel.activeSheet = .deviceAccountUpgrade
+                    } label: {
+                        Text(L10n.text("settings.account.device_not_linked"))
+                            .font(.subheadline.weight(.medium))
+                    }
+                    .accessibilityLabel(L10n.text("settings.account.device_not_linked"))
                 }
-                .accessibilityLabel(L10n.text("settings.title"))
+            } else {
+                ToolbarItem(placement: .topBarTrailing) {
+                    MainNavigationLink {
+                        SettingsView(
+                            viewModel: settingsViewModel,
+                            aiSettingsViewModel: aiSettingsViewModel,
+                            accountManagementViewModel: accountManagementViewModel,
+                            versionUpdateCoordinator: versionUpdateCoordinator,
+                            memberContextStore: homeDependencies.memberContextStore,
+                            session: session,
+                            onShowDeviceAccountUpgrade: {
+                                homeViewModel.activeSheet = .deviceAccountUpgrade
+                            }
+                        )
+                    } label: {
+                        Image(systemName: "gearshape")
+                    }
+                    .accessibilityLabel(L10n.text("settings.title"))
+                }
             }
         case .nutrition:
             ToolbarItem(placement: .topBarTrailing) {
@@ -450,6 +481,7 @@ struct IOS26TabBarView: View {
             MemberProfileBindingMenu(
                 memberContextStore: homeViewModel.memberContextStoreForBinding,
                 selectedMemberID: homeViewModel.selectedMemberID,
+                homeDependencies: homeDependencies,
                 onSelect: { memberID in
                     guard let memberID, memberID != homeViewModel.selectedMemberID else { return }
                     homeViewModel.selectMember(memberID)
@@ -584,7 +616,9 @@ struct IOS26TabBarView: View {
             versionUpdateCoordinator: versionUpdateCoordinator,
             memberContextStore: homeDependencies.memberContextStore,
             session: session,
-            showsDeviceAccountUpgradeSheet: $showsDeviceAccountUpgradeSheet
+            onShowDeviceAccountUpgrade: {
+                homeViewModel.activeSheet = .deviceAccountUpgrade
+            }
         )
     }
 

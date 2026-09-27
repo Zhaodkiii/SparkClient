@@ -10,5 +10,9 @@ enum OnboardingVisualStyle {
     static var accent: Color { Color("AccentColor") }
     static var accentSoft: Color { accent.opacity(0.12) }
     static var accentStroke: Color { accent.opacity(0.22) }
-    static var pillBackground: Color { Color(.secondarySystemBackground).opacity(0.92) }
+    /// Adaptive surfaces keep text contrast stable in both appearances.
+    static var surface: Color { Color(.secondarySystemBackground) }
+    static var elevatedSurface: Color { Color(.tertiarySystemBackground) }
+    static var surfaceStroke: Color { Color(.separator).opacity(0.45) }
+    static var pillBackground: Color { elevatedSurface }
 }

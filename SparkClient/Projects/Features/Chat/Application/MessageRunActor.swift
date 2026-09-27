@@ -38,7 +38,8 @@ actor MessageRunActor: ChatSideEffectSink {
     private var runStates: [UUID: AssistantRunState] = [:]
     private var lastAllocatedRevision: [UUID: Int64] = [:]
     private var writtenPendingPlaceholders: Set<String> = []
-    private let partialFlushIntervalNs: UInt64 = 50_000_000
+    /// Core Data / SwiftUI 流式快照限制为约 10Hz；工具开始与完成仍立即落库。
+    private let partialFlushIntervalNs: UInt64 = 100_000_000
 
     init(
         repository: any ChatRepository,
@@ -411,10 +412,8 @@ actor MessageRunActor: ChatSideEffectSink {
     ) async {
         pendingPartials[assistantClientMessageID] = delta
 
-        // 结构化健康卡片：在工具执行前同步落库 pending，避免 50ms 防抖晚于 ToolHub.publishPending。
-        let shouldFlushStructuredHealthCardToolImmediately = delta.kind == .tool
-            && delta.toolName == SparkToolName.generateStructuredHealthCard.rawValue
-        if shouldFlushStructuredHealthCardToolImmediately {
+        // 工具生命周期是低频语义事件：开始时立即显示运行态，完成时立即切换结果入口。
+        if delta.kind == .tool, delta.toolPhase != nil {
             partialFlushTasks[assistantClientMessageID]?.cancel()
             partialFlushTasks[assistantClientMessageID] = nil
             await flushAssistantPartial(assistantClientMessageID: assistantClientMessageID)
@@ -464,7 +463,7 @@ actor MessageRunActor: ChatSideEffectSink {
         }
 
         let reasoning = delta.reasoning?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if reasoning.isEmpty == false {
+        if reasoning.isEmpty == false, state.consumeReasoning(reasoning) {
             await repository.upsertMessageBlock(
                 clientMessageID: assistantClientMessageID,
                 block: ChatMessageBlock(
@@ -507,7 +506,7 @@ actor MessageRunActor: ChatSideEffectSink {
                 toolInvocationArguments: delta.toolInvocationArguments,
                 toolCallID: toolCallID,
                 nodeRole: .tool,
-                status: .streaming,
+                status: toolBlockStatus(for: delta.toolPhase),
                 revision: revision,
                 orderKey: toolOrderKey,
                 createdAt: now,
@@ -532,6 +531,15 @@ actor MessageRunActor: ChatSideEffectSink {
             if didApply {
                 writtenPendingPlaceholders.insert(placeholderKey)
             }
+        }
+    }
+
+    private func toolBlockStatus(for phase: ChatToolStreamPhase?) -> ChatMessageBlockStatus {
+        switch phase {
+        case .completed:
+            return .ready
+        case .running, .none:
+            return .streaming
         }
     }
 
@@ -1142,6 +1150,7 @@ nonisolated private struct AssistantRunState {
     let priceTier: Int
     let createdAt: Date
     private(set) var lastAnswer = ""
+    private(set) var lastReasoning = ""
     private(set) var currentTextSegment = TextSegment(index: 0, text: "", orderKey: 1_000)
     private var completedTextSegments: [TextSegment] = []
     private var nextSegmentIndex = 1
@@ -1205,6 +1214,12 @@ nonisolated private struct AssistantRunState {
         guard suffix.isEmpty == false else { return "" }
         currentTextSegment.text.append(suffix)
         return suffix
+    }
+
+    mutating func consumeReasoning(_ reasoning: String) -> Bool {
+        guard reasoning != lastReasoning else { return false }
+        lastReasoning = reasoning
+        return true
     }
 
     private func suffixToAppend(from answer: String) -> String {

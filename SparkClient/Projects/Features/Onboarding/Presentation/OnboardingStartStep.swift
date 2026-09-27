@@ -37,7 +37,7 @@ struct OnboardingStartStep: View {
                         Text(L10n.text("onboarding.start.subtitle", fallback: "成员、报告解读和用药识别能力已经就绪。接下来你可以直接进入 Spark，开始上传资料、管理健康记录。"))
                             .font(.body)
                             .fontWeight(.medium)
-                            .foregroundStyle(Color.secondary.opacity(0.82))
+                            .foregroundStyle(.secondary)
                             .lineSpacing(4)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -124,10 +124,10 @@ private struct OnboardingStartHero: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: OnboardingVisualStyle.cardCornerRadius, style: .continuous)
-                .fill(Color.white.opacity(0.64))
+                .fill(OnboardingVisualStyle.surface)
                 .overlay(
                     RoundedRectangle(cornerRadius: OnboardingVisualStyle.cardCornerRadius, style: .continuous)
-                        .stroke(OnboardingVisualStyle.accent.opacity(0.10), lineWidth: 1)
+                        .stroke(OnboardingVisualStyle.surfaceStroke, lineWidth: 1)
                 )
 
             VStack(spacing: 18) {
@@ -137,7 +137,7 @@ private struct OnboardingStartHero: View {
                         .fontWeight(.semibold)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 9)
-                        .background(Color.white.opacity(0.9), in: Capsule(style: .continuous))
+                        .background(OnboardingVisualStyle.elevatedSurface, in: Capsule(style: .continuous))
                         .foregroundStyle(OnboardingVisualStyle.accent)
                     Spacer()
                 }
@@ -194,12 +194,12 @@ private struct OnboardingStartMetricCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
         .background(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(Color.white.opacity(0.88))
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(OnboardingVisualStyle.elevatedSurface)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .stroke(OnboardingVisualStyle.accent.opacity(0.08), lineWidth: 1)
+                .stroke(OnboardingVisualStyle.surfaceStroke, lineWidth: 1)
         )
     }
 }

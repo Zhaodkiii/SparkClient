@@ -57,7 +57,7 @@ extension ToolHub {
             toolName: SparkToolName.queryMemberProfile,
             outputText: output,
             sensitive: true,
-            shouldBypassModel: true,
+            shouldBypassModel: false,
             resolvedMemberID: memberID,
             arguments: normalizedQueryMemberProfileArguments(
                 invocation: invocation,

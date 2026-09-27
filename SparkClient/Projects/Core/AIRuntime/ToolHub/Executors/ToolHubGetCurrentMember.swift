@@ -29,7 +29,7 @@ extension ToolHub {
             toolName: SparkToolName.getCurrentMember,
             outputText: output,
             sensitive: true,
-            shouldBypassModel: true,
+            shouldBypassModel: false,
             resolvedMemberID: context.memberID == memberID ? nil : memberID
         )
     }

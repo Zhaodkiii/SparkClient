@@ -4,6 +4,9 @@ import SwiftUI
 struct HomeMedicalDashboardGridSection: View {
     let cards: [HomeDashboard.MedicalCard]
     let selectedMemberID: Int?
+    @ObservedObject var memberContextStore: MemberContextStore
+    let homeDependencies: HomeFeatureDependencies?
+    let onSelectMember: (Int) -> Void
     let onSelect: (HomeDashboard.MedicalCard.Kind) -> Void
     let onInterpretReport: (() -> Void)?
     let onUploadReport: (() -> Void)?
@@ -49,13 +52,39 @@ struct HomeMedicalDashboardGridSection: View {
             }
 
             if let onUploadReport {
-                headerActionButton(
-                    title: L10n.text("ios26.home.action.report_upload.title", fallback: "上传报告"),
-                    systemImage: "square.and.arrow.up",
-                    action: onUploadReport
-                )
+                uploadReportAction(onUploadReport: onUploadReport)
             }
         }
+    }
+
+    @ViewBuilder
+    private func uploadReportAction(onUploadReport: @escaping () -> Void) -> some View {
+        let uploadButton = headerActionButton(
+            title: L10n.text("ios26.home.action.report_upload.title", fallback: "上传报告"),
+            systemImage: "square.and.arrow.up",
+            action: onUploadReport
+        )
+
+        if selectedMember?.relationship == "demo" {
+            MemberProfileBindingMenu(
+                memberContextStore: memberContextStore,
+                selectedMemberID: selectedMemberID,
+                homeDependencies: homeDependencies,
+                onSelect: { memberID in
+                    guard let memberID, memberID != selectedMemberID else { return }
+                    onSelectMember(memberID)
+                }
+            ) {
+                uploadButton
+            }
+        } else {
+            uploadButton
+        }
+    }
+
+    private var selectedMember: Member? {
+        guard let selectedMemberID else { return nil }
+        return memberContextStore.context.members.first { $0.id == selectedMemberID }
     }
 
     private func headerActionButton(

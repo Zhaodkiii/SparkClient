@@ -64,6 +64,7 @@ private extension IOS26HomeView {
             viewModel: viewModel,
             taskManager: taskManager,
             session: session,
+            homeDependencies: dependencies,
             actionHandler: actionHandler,
             chatListViewModel: chatListViewModel
         )

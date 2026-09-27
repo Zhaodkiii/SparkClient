@@ -218,6 +218,8 @@ struct MedicationsListPage: View {
                     MedicalListBottomActionBar(
                         documentKind: Self.uploadDocumentKind,
                         isEnabled: memberID != nil,
+                        isDemoReadOnly: memberContextStore.context.selectedMember?.relationship == "demo",
+                        onDemoReadOnlyAttempt: { notifyDemoReadOnly(notificationClient) },
                         onManualAdd: { sheetDestination = .create },
                         onUploadConfirmed: { files in startMedicationPlanRecognition(files: files) }
                     )

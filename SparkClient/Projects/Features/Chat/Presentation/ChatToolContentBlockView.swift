@@ -46,7 +46,7 @@ struct ChatOperationalStatusBlockView: View {
                         .padding(5)
 
                     if operationalDescription.isEmpty == false {
-                        // 只取最后 3 行日志展示（保持界面简洁）
+                        // 只取最后 3 行用户可见进度，保持清晰可读。
                         let allLines = operationalDescription
                             .split(separator: "\n", omittingEmptySubsequences: false)
                             .map(String.init)
@@ -55,16 +55,13 @@ struct ChatOperationalStatusBlockView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             ForEach(Array(displayLines.enumerated()), id: \.offset) { idx, line in
                                 Text(line)
-                                    // 字号逐级变大（最新一行最大）
-                                    .font(.system(size: idx == 2 ? 10 : (idx == 1 ? 9 : 8)))
+                                    .font(.caption)
                                     .lineLimit(1)
                                     .truncationMode(.middle)
                                     // 最新一行使用主题色
                                     .foregroundStyle(idx == 2 ? Color.accentColor : Color.secondary)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                    // 旧日志透明度更低、带模糊
-                                    .opacity(idx == 0 ? 0.4 : idx == 1 ? 0.7 : 1.0)
-                                    .blur(radius: idx == 0 ? 1 : 0)
+                                    .opacity(idx == 0 ? 0.65 : idx == 1 ? 0.82 : 1.0)
                                     .padding(.horizontal, 5)
                                     // 插入/移除动画：新行从下往上出现，旧行从上移除
                                     .transition(

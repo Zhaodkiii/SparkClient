@@ -28,6 +28,11 @@ struct ChatOrchestratorOutput: Sendable {
 }
 /// 助手流式回调的标准增量模型。
 /// 统一承载“正文 / 推理 / 工具链路”字段，避免多参数回调扩散。
+enum ChatToolStreamPhase: Sendable {
+    case running
+    case completed
+}
+
 struct ChatAssistantPartialDelta: Sendable {
     let answer: String
     let reasoning: String?
@@ -38,6 +43,8 @@ struct ChatAssistantPartialDelta: Sendable {
     /// 工具执行结果或 ToolHub 解析后的参数字典，供工具详情 Sheet 展示。
     let toolInvocationArguments: [String: String]?
     let toolCallID: String?
+    /// 只在工具生命周期边界上发送；参数字节分片不会触发 UI 刷新。
+    let toolPhase: ChatToolStreamPhase?
 }
 
 struct ChatOrchestrator: Sendable {
@@ -211,11 +218,12 @@ struct ChatOrchestrator: Sendable {
 
         var loopMessages = initialLoopMessages
         var loopMemberID = memberID
-        let maxToolRounds = 30 // 最大工具调用轮次
+        let maxToolRounds = 12 // 防止模型在工具之间无限循环
         var round = 0
         var executedTools: [ToolExecutionResult] = []
+        var toolResultsByExecutionKey: [String: ToolExecutionResult] = [:]
 
-        // MARK: - AI + 工具 多轮循环（最多30轮）
+        // MARK: - AI + 工具 多轮循环（最多 12 轮）
         while round < maxToolRounds {
             round += 1
             try cancellationToken?.checkCancellation()
@@ -361,6 +369,8 @@ struct ChatOrchestrator: Sendable {
             guard toolCallsToExecute.isEmpty == false else {
                 continue
             }
+            var executedNewToolInRound = false
+            var reusedToolInRound = false
             // 同一 assistant 消息里的 tool_calls 必须全部执行并逐个回灌 tool result，避免模型上下文状态断裂。
             loopMessages.append(
                 AIRuntimeMessage(
@@ -396,9 +406,31 @@ struct ChatOrchestrator: Sendable {
                         continue
                     }
                 }
+
+                let parsedCallArguments = toolHub.parseArguments(call.arguments)
+                let executionKey = Self.toolExecutionKey(
+                    toolName: call.name,
+                    arguments: parsedCallArguments,
+                    memberID: loopMemberID
+                )
+                if let priorResult = toolResultsByExecutionKey[executionKey] {
+                    reusedToolInRound = true
+                    logger.warning(
+                        "tool_call.duplicate_reused tool=\(call.name), round=\(round), callID=\(call.id)",
+                        module: .aiConfig
+                    )
+                    loopMessages.append(
+                        AIRuntimeMessage(
+                            role: .tool,
+                            content: "相同工具调用已执行，请复用以下结果并继续完成回复，不要再次调用：\n\(priorResult.outputText)",
+                            toolCallID: call.id,
+                            name: call.name
+                        )
+                    )
+                    continue
+                }
                 
                 // 前端UI：显示工具调用中（带上模型传入参数，避免覆盖流式阶段已展示的 arguments）
-                let parsedCallArguments = toolHub.parseArguments(call.arguments)
                 if let messageRunActor, let assistantID = assistantMessageClientID {
                     await messageRunActor.recordToolCallStarted(
                         assistantClientMessageID: assistantID,
@@ -412,9 +444,10 @@ struct ChatOrchestrator: Sendable {
                     reasoning: roundReasoning,
                     toolName: call.name,
                     toolCallID: call.id,
-                    toolArguments: trimmedToolCallArguments(call.arguments),
-                    toolInvocationArguments: parsedCallArguments.isEmpty ? nil : parsedCallArguments,
-                    detail: trimmedToolCallArguments(call.arguments),
+                    toolArguments: Self.hidesToolDetailsFromTimeline(call.name) ? nil : trimmedToolCallArguments(call.arguments),
+                    toolInvocationArguments: Self.hidesToolDetailsFromTimeline(call.name) || parsedCallArguments.isEmpty ? nil : parsedCallArguments,
+                    detail: Self.hidesToolDetailsFromTimeline(call.name) ? nil : trimmedToolCallArguments(call.arguments),
+                    phase: .running,
                     onPartial: onPartial
                 )
 
@@ -448,12 +481,13 @@ struct ChatOrchestrator: Sendable {
                     reasoning: roundReasoning,
                     toolName: call.name,
                     toolCallID: call.id,
-                    toolArguments: trimmedToolCallArguments(call.arguments),
-                    toolInvocationArguments: resolvedToolInvocationArguments(
+                    toolArguments: toolResult.sensitive ? nil : trimmedToolCallArguments(call.arguments),
+                    toolInvocationArguments: toolResult.sensitive ? nil : resolvedToolInvocationArguments(
                         toolResult: toolResult,
                         callArguments: call.arguments
                     ),
-                    detail: toolCallDetail(arguments: call.arguments, output: toolResult.outputText),
+                    detail: publicToolResultText(toolResult),
+                    phase: .completed,
                     onPartial: onPartial
                 )
 
@@ -472,6 +506,14 @@ struct ChatOrchestrator: Sendable {
 
                 // 记录已执行工具
                 executedTools.append(toolResult)
+                toolResultsByExecutionKey[executionKey] = toolResult
+                let resolvedExecutionKey = Self.toolExecutionKey(
+                    toolName: call.name,
+                    arguments: parsedCallArguments,
+                    memberID: toolResult.resolvedMemberID ?? loopMemberID
+                )
+                toolResultsByExecutionKey[resolvedExecutionKey] = toolResult
+                executedNewToolInRound = true
                 
                 // 成员ID可能被工具更新
                 if let resolvedMemberID = toolResult.resolvedMemberID {
@@ -513,6 +555,13 @@ struct ChatOrchestrator: Sendable {
                         )
                     )
                 }
+            }
+
+            if reusedToolInRound && executedNewToolInRound == false {
+                activeToolDefinitions = []
+                activeToolChoice = .none
+                roundToolLocked = true
+                loopMessages.append(AIRuntimeMessage(role: .system, content: toolLockedNotice))
             }
 
             // 解锁工具锁定，继续下一轮循环
@@ -1088,7 +1137,8 @@ struct ChatOrchestrator: Sendable {
                             toolContent: nil,
                             toolArguments: nil,
                             toolInvocationArguments: nil,
-                            toolCallID: nil
+                            toolCallID: nil,
+                            toolPhase: nil
                         )
                     )
                 }
@@ -1108,7 +1158,8 @@ struct ChatOrchestrator: Sendable {
                             toolContent: nil,
                             toolArguments: nil,
                             toolInvocationArguments: nil,
-                            toolCallID: nil
+                            toolCallID: nil,
+                            toolPhase: nil
                         )
                     )
                 }
@@ -1128,19 +1179,8 @@ struct ChatOrchestrator: Sendable {
                     call = AIRuntimeToolCall(id: call.id, name: call.name, arguments: call.arguments + argumentsDelta)
                 }
                 toolCallsByIndex[delta.index] = call
-                await emitToolPartial(
-                    answer: bufferedText,
-                    reasoning: bufferedReasoning.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty,
-                    toolName: call.name,
-                    toolCallID: call.id,
-                    toolArguments: trimmedToolCallArguments(call.arguments),
-                    toolInvocationArguments: {
-                        let parsed = toolHub.parseArguments(call.arguments)
-                        return parsed.isEmpty ? nil : parsed
-                    }(),
-                    detail: call.arguments.isEmpty ? nil : call.arguments,
-                    onPartial: onPartial
-                )
+                // Provider 会逐字节返回 arguments JSON。参数只在内存中合并，
+                // 等工具真正开始执行时再发布一次完整快照。
             case .completed(let response):
                 completedResponse = response
             }
@@ -1213,6 +1253,7 @@ struct ChatOrchestrator: Sendable {
         toolArguments: String?,
         toolInvocationArguments: [String: String]? = nil,
         detail: String?,
+        phase: ChatToolStreamPhase,
         onPartial: (@Sendable (ChatAssistantPartialDelta) async -> Void)?
     ) async {
         guard let onPartial else { return }
@@ -1225,7 +1266,8 @@ struct ChatOrchestrator: Sendable {
                 toolContent: localizedToolOperationText(toolName: toolName, detail: detail),
                 toolArguments: toolArguments,
                 toolInvocationArguments: toolInvocationArguments,
-                toolCallID: toolCallID
+                toolCallID: toolCallID,
+                toolPhase: phase
             )
         )
     }
@@ -1251,7 +1293,8 @@ struct ChatOrchestrator: Sendable {
         var blocks: [ChatMessageBlock] = []
 
         for result in executedTools {
-            let output = result.outputText.trimmingCharacters(in: .whitespacesAndNewlines)
+            let output = publicToolResultText(result)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
             guard output.isEmpty == false else { continue }
             blocks.append(
                 ChatMessageBlock(
@@ -1307,6 +1350,56 @@ struct ChatOrchestrator: Sendable {
         if args.isEmpty { return out }
         if out.isEmpty { return "\(argsTitle)\n\(args)" }
         return "\(argsTitle)\n\(args)\n\n\(outputTitle)\n\(out)"
+    }
+
+    private func publicToolResultText(_ result: ToolExecutionResult) -> String {
+        guard result.sensitive else { return result.outputText }
+        switch result.toolName {
+        case SparkToolName.getCurrentMember.rawValue:
+            return "已确认当前成员"
+        case SparkToolName.queryMemberProfile.rawValue:
+            return "已读取成员健康档案"
+        default:
+            return "已完成\(localizedToolDisplayName(for: result.toolName))"
+        }
+    }
+
+    nonisolated static func toolExecutionKey(
+        toolName: String,
+        arguments: [String: String],
+        memberID: Int?
+    ) -> String {
+        var normalizedArguments: [String: String] = [:]
+        for (key, value) in arguments {
+            let normalizedKey = key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            guard normalizedKey.isEmpty == false else { continue }
+            normalizedArguments[normalizedKey] = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+
+        if let patientID = normalizedArguments.removeValue(forKey: "patient_id"),
+           normalizedArguments["member_id"] == nil {
+            normalizedArguments["member_id"] = patientID
+        }
+        if normalizedArguments["member_id"] == nil, let memberID {
+            normalizedArguments["member_id"] = String(memberID)
+        }
+
+        let canonicalArguments = normalizedArguments.keys.sorted().map { key in
+            "\(key)=\(normalizedArguments[key] ?? "")"
+        }
+        .joined(separator: "&")
+        let normalizedToolName = toolName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return "\(normalizedToolName)|\(canonicalArguments)"
+    }
+
+    nonisolated private static func hidesToolDetailsFromTimeline(_ toolName: String) -> Bool {
+        switch toolName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case SparkToolName.getCurrentMember.rawValue,
+             SparkToolName.queryMemberProfile.rawValue:
+            return true
+        default:
+            return false
+        }
     }
 
     private func localizedToolDisplayName(for toolName: String) -> String {

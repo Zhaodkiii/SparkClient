@@ -31,7 +31,7 @@ struct OnboardingMedicationGuideStep: View {
                         Text("把药品、剂量和服用时间整理成计划，Spark 会持续提醒并保留每天的执行记录。")
                             .font(.body)
                             .fontWeight(.medium)
-                            .foregroundStyle(Color.secondary.opacity(0.82))
+                            .foregroundStyle(.secondary)
                             .lineSpacing(4)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -191,8 +191,8 @@ private struct OnboardingMedicationGuideVideoFallback: View {
         ZStack {
             LinearGradient(
                 colors: [
-                    Color(red: 0.96, green: 0.98, blue: 0.93),
-                    Color.white
+                    Color(.secondarySystemBackground),
+                    Color(.systemBackground)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
@@ -202,7 +202,7 @@ private struct OnboardingMedicationGuideVideoFallback: View {
                 Spacer(minLength: 0)
 
                 RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .fill(Color.white.opacity(0.94))
+                    .fill(OnboardingVisualStyle.elevatedSurface)
                     .overlay(alignment: .topLeading) {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("今日用药")

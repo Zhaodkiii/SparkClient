@@ -8,6 +8,7 @@ enum HomeSheet: Identifiable {
     case share(Member)
     case taskCenter
     case apiKeysSettings
+    case deviceAccountUpgrade
 
     var id: String {
         switch self {
@@ -23,6 +24,8 @@ enum HomeSheet: Identifiable {
             return "taskCenter"
         case .apiKeysSettings:
             return "apiKeysSettings"
+        case .deviceAccountUpgrade:
+            return "deviceAccountUpgrade"
         }
     }
 }
@@ -67,6 +70,8 @@ extension HomeSheetKind {
             self = .taskCenter
         case .apiKeysSettings:
             self = .apiKeysSettings
+        case .deviceAccountUpgrade:
+            self = .deviceAccountUpgrade
         }
     }
 }

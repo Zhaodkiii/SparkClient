@@ -31,7 +31,7 @@ struct OnboardingAIReportGuideStep: View {
                         Text("对准体检单、检验单或影像结果，快速生成重点摘要、异常提示和可回看的健康存档。")
                             .font(.body)
                             .fontWeight(.medium)
-                            .foregroundStyle(Color.secondary.opacity(0.82))
+                            .foregroundStyle(.secondary)
                             .lineSpacing(4)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -191,8 +191,8 @@ private struct OnboardingAIReportGuideVideoFallback: View {
         ZStack {
             LinearGradient(
                 colors: [
-                    Color(red: 0.97, green: 0.94, blue: 0.88),
-                    Color.white
+                    Color(.secondarySystemBackground),
+                    Color(.systemBackground)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
@@ -202,7 +202,7 @@ private struct OnboardingAIReportGuideVideoFallback: View {
                 Spacer(minLength: 0)
 
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(Color.white.opacity(0.92))
+                    .fill(OnboardingVisualStyle.elevatedSurface)
                     .overlay(alignment: .topLeading) {
                         VStack(alignment: .leading, spacing: 12) {
                             Text("AI 解读报告")

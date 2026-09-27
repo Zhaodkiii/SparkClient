@@ -78,7 +78,7 @@ struct SignedInMainTabHostView: View {
     private var tabContent: some View {
         
         
-        if #available(iOS 29.0, *) {
+        if #available(iOS 26.0, *) {
             IOS26TabBarView(
                 session: currentSession,
                 routeStore: mainTab.routeStore,
@@ -100,12 +100,11 @@ struct SignedInMainTabHostView: View {
                 accountManagementViewModel: mainTab.accountManagementViewModel,
                 aiSettingsViewModel: mainTab.aiSettingsViewModel,
                 versionUpdateCoordinator: mainTab.versionUpdateCoordinator,
-                upgradeLoginViewModel: mainTab.upgradeLoginViewModel,
                 pushAdapter: mainTab.pushAdapter,
                 externalMedicalDocumentImportCoordinator: mainTab.externalMedicalDocumentImportCoordinator,
                 launchIntentCoordinator: mainTab.launchIntentCoordinator,
                 activeHomeFullScreenCover: $activeHomeFullScreenCover,
-                guideHomeDestinationBuilder: guideHomeDestinationBuilder
+                guideHomeDestinationBuilder: guideHomeDestinationBuilder,
             )
         } else {
             MainTabCoordinatorView(
@@ -129,12 +128,11 @@ struct SignedInMainTabHostView: View {
                 accountManagementViewModel: mainTab.accountManagementViewModel,
                 aiSettingsViewModel: mainTab.aiSettingsViewModel,
                 versionUpdateCoordinator: mainTab.versionUpdateCoordinator,
-                upgradeLoginViewModel: mainTab.upgradeLoginViewModel,
                 pushAdapter: mainTab.pushAdapter,
                 externalMedicalDocumentImportCoordinator: mainTab.externalMedicalDocumentImportCoordinator,
                 launchIntentCoordinator: mainTab.launchIntentCoordinator,
                 activeHomeFullScreenCover: $activeHomeFullScreenCover,
-                guideHomeDestinationBuilder: guideHomeDestinationBuilder
+                guideHomeDestinationBuilder: guideHomeDestinationBuilder,
             )
         }
     }
@@ -233,8 +231,12 @@ private extension SignedInMainTabHostView {
                 guard pendingHealthResourceConversationRequest != nil else { return }
                 Task { await preparePendingHealthResourceConversation() }
             }
+
+        case .deviceAccountUpgrade:
+            LoginView(viewModel: mainTab.upgradeLoginViewModel, mode: .upgradeDeviceAccount)
         }
     }
+
 
     @ViewBuilder
     func homeFullScreenCoverContent(_ cover: HomeFullScreenCover) -> some View {

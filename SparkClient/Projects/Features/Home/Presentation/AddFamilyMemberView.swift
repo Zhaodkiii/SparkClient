@@ -726,7 +726,8 @@ enum MemberRelationshipCatalog {
         ["father", "mother", "husband", "wife"],
         ["son", "daughter", "older_brother", "younger_brother"],
         ["older_sister", "younger_sister", "grandfather", "grandmother"],
-        ["maternal_grandfather", "maternal_grandmother", "self", "other"]
+        ["maternal_grandfather", "maternal_grandmother", "self", "other"],
+        ["demo"]
     ]
 
     static func option(for code: String) -> Option {
@@ -761,6 +762,8 @@ enum MemberRelationshipCatalog {
             return Option(code: code, title: L10n.text("home.members.relationship.maternal_grandmother"), inferredGender: "female")
         case "self":
             return Option(code: code, title: L10n.text("home.members.relationship.self"), inferredGender: nil)
+        case "demo":
+            return Option(code: code, title: L10n.text("home.members.relationship.demo"), inferredGender: nil)
         case "family":
             return Option(code: "self", title: L10n.text("home.members.relationship.self"), inferredGender: nil)
         default:
@@ -787,7 +790,8 @@ enum MemberRelationshipCatalog {
         case "外公": return "maternal_grandfather"
         case "外婆": return "maternal_grandmother"
         case "家人": return "other"
-        case "self", "father", "mother", "husband", "wife", "son", "daughter", "older_brother", "younger_brother", "older_sister", "younger_sister", "grandfather", "grandmother", "maternal_grandfather", "maternal_grandmother", "other":
+        case "演示": return "demo"
+        case "self", "father", "mother", "husband", "wife", "son", "daughter", "older_brother", "younger_brother", "older_sister", "younger_sister", "grandfather", "grandmother", "maternal_grandfather", "maternal_grandmother", "demo", "other":
             return normalized
         default:
             return "other"

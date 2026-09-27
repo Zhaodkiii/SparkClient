@@ -222,7 +222,9 @@ struct ChatGuideHomeDestinationView: View {
                 versionUpdateCoordinator: versionUpdateCoordinator,
                 memberContextStore: dependencies.memberContextStore,
                 session: session,
-                showsDeviceAccountUpgradeSheet: $showsDeviceAccountUpgradeSheet
+                onShowDeviceAccountUpgrade: {
+                    showsDeviceAccountUpgradeSheet = true
+                }
             )
         } label: {
             Image(systemName: "gearshape")

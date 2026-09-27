@@ -434,6 +434,9 @@ struct HealthHomeView: View {
             HomeMedicalDashboardGridSection(
                 cards: viewModel.dashboard?.medical.cards ?? [],
                 selectedMemberID: viewModel.selectedMemberID,
+                memberContextStore: viewModel.memberContextStoreForBinding,
+                homeDependencies: dependencies,
+                onSelectMember: viewModel.selectMember,
                 onSelect: handleMedicalDashboardCard,
                 onInterpretReport: { handlePrimaryAction(reportInterpretationItem) },
                 onUploadReport: openMedicalDocumentUploadPage

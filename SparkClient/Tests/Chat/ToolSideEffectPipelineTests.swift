@@ -64,6 +64,60 @@ final class ToolSideEffectPipelineTests: XCTestCase {
         XCTAssertEqual(messages.first?.blocks[0].toolCallID, "tool-1")
         XCTAssertEqual(messages.first?.blocks[1].toolCallID, "tool-2")
     }
+
+    func testToolBlockBecomesReadyAsSoonAsThatToolCompletes() async {
+        let repository = RecordingChatRepository()
+        let actor = MessageRunActor(repository: repository)
+        let threadID = UUID()
+        let assistantID = UUID()
+
+        try? await actor.startAssistantMessage(
+            threadID: threadID,
+            assistantClientMessageID: assistantID,
+            modelName: "test-model"
+        )
+
+        await actor.apply(
+            .assistantPartial(
+                ChatAssistantPartialDelta(
+                    answer: "",
+                    reasoning: nil,
+                    kind: .tool,
+                    toolName: "query_member_profile",
+                    toolContent: "正在使用工具：查询成员资料",
+                    toolArguments: "{}",
+                    toolInvocationArguments: [:],
+                    toolCallID: "call-1",
+                    toolPhase: .running
+                ),
+                assistantClientMessageID: assistantID
+            )
+        )
+
+        var messages = await repository.loadMessages(clientMessageIDs: [assistantID])
+        XCTAssertEqual(messages.first?.blocks.first?.status, .streaming)
+
+        await actor.apply(
+            .assistantPartial(
+                ChatAssistantPartialDelta(
+                    answer: "",
+                    reasoning: nil,
+                    kind: .tool,
+                    toolName: "query_member_profile",
+                    toolContent: "正在使用工具：查询成员资料\n已读取成员健康档案",
+                    toolArguments: "{}",
+                    toolInvocationArguments: [:],
+                    toolCallID: "call-1",
+                    toolPhase: .completed
+                ),
+                assistantClientMessageID: assistantID
+            )
+        )
+
+        messages = await repository.loadMessages(clientMessageIDs: [assistantID])
+        XCTAssertEqual(messages.first?.blocks.count, 1)
+        XCTAssertEqual(messages.first?.blocks.first?.status, .ready)
+    }
 }
 
 private actor RecordingChatRepository: ChatRepository {

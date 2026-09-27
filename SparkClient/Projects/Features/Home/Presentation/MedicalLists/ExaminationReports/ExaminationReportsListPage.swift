@@ -147,6 +147,8 @@ struct ExaminationReportsListPage: View {
             if archiveMode == .active, memberID > 0 {
                 MedicalListBottomActionBar(
                     documentKind: Self.uploadDocumentKind,
+                    isDemoReadOnly: memberContextStore.context.selectedMember?.relationship == "demo",
+                    onDemoReadOnlyAttempt: { notifyDemoReadOnly(notificationClient) },
                     onManualAdd: { isPresentingAddExamSheet = true },
                     onUploadConfirmed: { files in startExaminationReportRecognition(files: files) }
                 )

@@ -25,7 +25,6 @@ struct MainTabCoordinatorView: View {
     @ObservedObject var accountManagementViewModel: AccountManagementViewModel
     @ObservedObject var aiSettingsViewModel: AISettingsViewModel
     @ObservedObject var versionUpdateCoordinator: AppVersionUpdateCoordinator
-    @ObservedObject var upgradeLoginViewModel: LoginViewModel
     let pushAdapter: PushAdapter
     @ObservedObject var externalMedicalDocumentImportCoordinator: ExternalMedicalDocumentImportCoordinator
     @ObservedObject var launchIntentCoordinator: LaunchIntentCoordinator
@@ -34,7 +33,6 @@ struct MainTabCoordinatorView: View {
 
     @ObservedObject private var homeStylePreferenceStore = HomeStylePreferenceStore.shared
     @ObservedObject private var homeSectionPreferenceStore = HomeSectionPreferenceStore.shared
-    @State private var showsDeviceAccountUpgradeSheet = false
     @State private var showsChatNoModelAlert = false
     @State private var showsChatAPIKeysSettingsSheet = false
     @State private var homeSafeAreaRefreshRevision = 0
@@ -99,9 +97,6 @@ struct MainTabCoordinatorView: View {
         } destination: { route in
             destinationBuilder.destination(route)
         }
-        .sheet(isPresented: $showsDeviceAccountUpgradeSheet) {
-            LoginView(viewModel: upgradeLoginViewModel, mode: .upgradeDeviceAccount)
-        }
         .alert(L10n.text("chat.list.no_available_model.title"), isPresented: $showsChatNoModelAlert) {
             Button(L10n.text("chat.list.no_available_model.action")) {
                 showsChatAPIKeysSettingsSheet = true
@@ -124,12 +119,16 @@ struct MainTabCoordinatorView: View {
         }
         .onChange(of: session.isDeviceAccount) { isDeviceAccount in
             if isDeviceAccount == false {
-                showsDeviceAccountUpgradeSheet = false
+                if case .deviceAccountUpgrade = homeViewModel.activeSheet {
+                    homeViewModel.activeSheet = nil
+                }
             }
         }
         .onChange(of: session.accountID) { _ in
             if session.isDeviceAccount == false {
-                showsDeviceAccountUpgradeSheet = false
+                if case .deviceAccountUpgrade = homeViewModel.activeSheet {
+                    homeViewModel.activeSheet = nil
+                }
             }
         }
         .onChange(of: homeStylePreferenceStore.style) { _ in
@@ -253,7 +252,9 @@ struct MainTabCoordinatorView: View {
             versionUpdateCoordinator: versionUpdateCoordinator,
             memberContextStore: homeDependencies.memberContextStore,
             session: session,
-            showsDeviceAccountUpgradeSheet: $showsDeviceAccountUpgradeSheet
+            onShowDeviceAccountUpgrade: {
+                homeViewModel.activeSheet = .deviceAccountUpgrade
+            }
         )
         .tabItem {
             Label(L10n.text("tab.settings"), systemImage: "gearshape.fill")
@@ -269,6 +270,14 @@ struct MainTabCoordinatorView: View {
         case .healthHome:
             ToolbarItem(placement: .topBarLeading) {
                 memberSelectorHeader
+            }
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    homeViewModel.activeSheet = .addMember(.create())
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel(L10n.text("home.members.add.title"))
             }
             healthHomeTrailingToolbar
         case .chat:
@@ -309,21 +318,35 @@ struct MainTabCoordinatorView: View {
                 EmptyView()
             }
         } else {
-            ToolbarItem(placement: .topBarTrailing) {
-                MainNavigationLink {
-                    SettingsView(
-                        viewModel: settingsViewModel,
-                        aiSettingsViewModel: aiSettingsViewModel,
-                        accountManagementViewModel: accountManagementViewModel,
-                        versionUpdateCoordinator: versionUpdateCoordinator,
-                        memberContextStore: homeDependencies.memberContextStore,
-                        session: session,
-                        showsDeviceAccountUpgradeSheet: $showsDeviceAccountUpgradeSheet
-                    )
-                } label: {
-                    Image(systemName: "gearshape")
+            if session.isDeviceAccount {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        homeViewModel.activeSheet = .deviceAccountUpgrade
+                    } label: {
+                        Text(L10n.text("settings.account.device_not_linked"))
+                            .font(.subheadline.weight(.medium))
+                    }
+                    .accessibilityLabel(L10n.text("settings.account.device_not_linked"))
                 }
-                .accessibilityLabel(L10n.text("settings.title"))
+            } else {
+                ToolbarItem(placement: .topBarTrailing) {
+                    MainNavigationLink {
+                        SettingsView(
+                            viewModel: settingsViewModel,
+                            aiSettingsViewModel: aiSettingsViewModel,
+                            accountManagementViewModel: accountManagementViewModel,
+                            versionUpdateCoordinator: versionUpdateCoordinator,
+                            memberContextStore: homeDependencies.memberContextStore,
+                            session: session,
+                            onShowDeviceAccountUpgrade: {
+                                homeViewModel.activeSheet = .deviceAccountUpgrade
+                            }
+                        )
+                    } label: {
+                        Image(systemName: "gearshape")
+                    }
+                    .accessibilityLabel(L10n.text("settings.title"))
+                }
             }
         }
     }
@@ -372,6 +395,7 @@ struct MainTabCoordinatorView: View {
             MemberProfileBindingMenu(
                 memberContextStore: homeViewModel.memberContextStoreForBinding,
                 selectedMemberID: homeViewModel.selectedMemberID,
+                homeDependencies: homeDependencies,
                 onSelect: { memberID in
                     guard let memberID, memberID != homeViewModel.selectedMemberID else { return }
                     homeViewModel.selectMember(memberID)

@@ -7,7 +7,7 @@ struct SettingsView: View {
     @ObservedObject var versionUpdateCoordinator: AppVersionUpdateCoordinator
     @ObservedObject var memberContextStore: MemberContextStore
     let session: UserSession
-    @Binding var showsDeviceAccountUpgradeSheet: Bool
+    let onShowDeviceAccountUpgrade: () -> Void
 
     var body: some View {
         List {
@@ -88,7 +88,7 @@ struct SettingsView: View {
     private var accountEntry: some View {
         if session.isDeviceAccount {
             Button {
-                showsDeviceAccountUpgradeSheet = true
+                onShowDeviceAccountUpgrade()
             } label: {
                 accountEntryLabel
             }

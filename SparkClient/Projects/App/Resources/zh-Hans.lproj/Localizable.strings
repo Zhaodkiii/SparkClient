@@ -1000,6 +1000,7 @@
 "home.members.gender.unknown" = "未知";
 "home.members.hint" = "请保证信息真实性，系统将基于档案提供更准确的健康服务。";
 "home.members.relationship.self" = "本人";
+"home.members.relationship.demo" = "演示";
 "home.members.relationship.other" = "其他";
 "home.members.relationship.father" = "爸爸";
 "home.members.relationship.mother" = "妈妈";
@@ -1060,6 +1061,7 @@
 "home.members.share.permission.manage.confirm.title" = "授予管理权限？";
 "home.members.share.permission.manage.confirm.message" = "对方将可以删除成员资料与医疗记录，请确认是否继续。";
 "home.members.permission_denied" = "当前账号没有权限执行此操作";
+"home.members.demo.read_only" = "当前为演示成员，仅支持查看，不能新增内容";
 "common.confirm" = "确认";
 "home.members.share.nearby" = "附近设备";
 "home.members.share.nearby.searching" = "正在发现附近用户…";

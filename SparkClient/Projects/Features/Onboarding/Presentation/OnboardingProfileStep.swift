@@ -35,9 +35,12 @@ struct OnboardingProfileStep: View {
                         members: memberContextStore.context.members,
                         onAdd: { activeMemberSetupRoute = .create },
                         onSelect: { member in
+                            guard member.relationship != "demo" else { return }
                             activeMemberSetupRoute = .maintain(member)
                         },
-                        canMaintainMembers: homeDependencies != nil,
+                        canMaintainMember: { member in
+                            homeDependencies != nil && member.relationship != "demo"
+                        },
                         onContinue: onContinue
                     )
                     .transition(
@@ -115,7 +118,7 @@ private struct OnboardingProfileEmptyStateView: View {
                         Text("为自己或家人建立档案后，体检报告、检验结果、用药记录和 AI 解读都会自动归到对应成员名下。")
                             .font(.body)
                             .fontWeight(.medium)
-                            .foregroundStyle(Color.secondary.opacity(0.82))
+                            .foregroundStyle(.secondary)
                             .lineSpacing(4)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -164,7 +167,7 @@ private struct OnboardingProfileMembersView: View {
     let members: [Member]
     let onAdd: () -> Void
     let onSelect: (Member) -> Void
-    let canMaintainMembers: Bool
+    let canMaintainMember: (Member) -> Bool
     let onContinue: () -> Void
 
     var body: some View {
@@ -214,15 +217,15 @@ private struct OnboardingProfileMembersView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(
                                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                    .fill(Color.white.opacity(0.82))
+                                    .fill(OnboardingVisualStyle.surface)
                             )
                             .overlay(
                                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                    .stroke(Color.black.opacity(0.05), lineWidth: 1)
+                                    .stroke(OnboardingVisualStyle.surfaceStroke, lineWidth: 1)
                             )
                         }
                         .buttonStyle(.plain)
-                        .disabled(canMaintainMembers == false)
+                        .disabled(canMaintainMember(member) == false)
                     }
                 }
 
@@ -405,8 +408,8 @@ private struct OnboardingProfileVideoFallback: View {
         ZStack {
             LinearGradient(
                 colors: [
-                    Color(red: 0.94, green: 0.97, blue: 1.0),
-                    Color.white
+                    Color(.secondarySystemBackground),
+                    Color(.systemBackground)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
@@ -416,7 +419,7 @@ private struct OnboardingProfileVideoFallback: View {
                 Spacer(minLength: 0)
 
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(Color.white.opacity(0.92))
+                    .fill(OnboardingVisualStyle.elevatedSurface)
                     .overlay(alignment: .topLeading) {
                         VStack(alignment: .leading, spacing: 12) {
                             Text("成员档案")

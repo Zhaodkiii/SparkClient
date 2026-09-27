@@ -3,6 +3,36 @@ import Foundation
 import XCTest
 
 final class ChatOrchestratorDebugToolSideEffectTests: XCTestCase {
+    func testToolExecutionKeyNormalizesMemberAliasesAndImplicitContext() {
+        let implicit = ChatOrchestrator.toolExecutionKey(
+            toolName: " query_member_profile ",
+            arguments: ["focus": "annual_exam"],
+            memberID: 42
+        )
+        let explicit = ChatOrchestrator.toolExecutionKey(
+            toolName: "QUERY_MEMBER_PROFILE",
+            arguments: ["patient_id": "42", "focus": "annual_exam"],
+            memberID: nil
+        )
+
+        XCTAssertEqual(implicit, explicit)
+    }
+
+    func testToolExecutionKeyDistinguishesDifferentEffectiveMembers() {
+        let first = ChatOrchestrator.toolExecutionKey(
+            toolName: "query_member_profile",
+            arguments: [:],
+            memberID: 1
+        )
+        let second = ChatOrchestrator.toolExecutionKey(
+            toolName: "query_member_profile",
+            arguments: [:],
+            memberID: 2
+        )
+
+        XCTAssertNotEqual(first, second)
+    }
+
     func testDebugSlashCommandEarlyExitAppliesToolSideEffectsViaMessageRunActor() async {
         let repository = RecordingChatRepository()
         let actor = MessageRunActor(repository: repository)

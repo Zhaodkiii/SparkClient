@@ -50,10 +50,10 @@ private struct OnboardingWelcomeHero: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 36, style: .continuous)
-                .fill(Color.white.opacity(0.62))
+                .fill(OnboardingVisualStyle.surface)
                 .overlay(
                     RoundedRectangle(cornerRadius: 36, style: .continuous)
-                        .stroke(OnboardingVisualStyle.accent.opacity(0.10), lineWidth: 1)
+                        .stroke(OnboardingVisualStyle.surfaceStroke, lineWidth: 1)
                 )
 
             VStack(spacing: 18) {
@@ -158,7 +158,7 @@ private struct OnboardingWelcomeHero: View {
                         .fontWeight(.semibold)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 9)
-                        .background(Color.white.opacity(0.88), in: Capsule(style: .continuous))
+                        .background(OnboardingVisualStyle.elevatedSurface, in: Capsule(style: .continuous))
                         .foregroundStyle(OnboardingVisualStyle.accent)
                         .modifier(
                             OnboardingWelcomeBubbleRevealModifier(
@@ -232,11 +232,11 @@ private struct OnboardingWelcomeMiniCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .fill(Color.white.opacity(0.88))
+                .fill(OnboardingVisualStyle.elevatedSurface)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .stroke(OnboardingVisualStyle.accent.opacity(0.08), lineWidth: 1)
+                .stroke(OnboardingVisualStyle.surfaceStroke, lineWidth: 1)
         )
     }
 }

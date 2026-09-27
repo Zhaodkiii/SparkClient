@@ -10,6 +10,7 @@ struct MedicineBoxListPage: View {
     @ObservedObject var aiSettingsViewModel: AISettingsViewModel
     let notificationClient: any NotificationClient
     let logger: Logger
+    let isDemoReadOnly: Bool
     let onMedicineBoxesChanged: ([SparkMedicalSyncAPI.RemoteMedicineBox]) -> Void
     var archiveMode: MedicalArchiveListMode = .active
 
@@ -29,6 +30,7 @@ struct MedicineBoxListPage: View {
         notificationClient: any NotificationClient,
         logger: Logger,
         onMedicineBoxesChanged: @escaping ([SparkMedicalSyncAPI.RemoteMedicineBox]) -> Void,
+        isDemoReadOnly: Bool = false,
         archiveMode: MedicalArchiveListMode = .active
     ) {
         self.medicineBoxes = medicineBoxes
@@ -40,6 +42,7 @@ struct MedicineBoxListPage: View {
         self.aiSettingsViewModel = aiSettingsViewModel
         self.notificationClient = notificationClient
         self.logger = logger
+        self.isDemoReadOnly = isDemoReadOnly
         self.onMedicineBoxesChanged = onMedicineBoxesChanged
         self.archiveMode = archiveMode
         _localMedicineBoxes = State(initialValue: archiveMode == .active ? medicineBoxes : [])
@@ -99,6 +102,8 @@ struct MedicineBoxListPage: View {
                 MedicalListBottomActionBar(
                     documentKind: Self.uploadDocumentKind,
                     isEnabled: memberID != nil,
+                    isDemoReadOnly: isDemoReadOnly,
+                    onDemoReadOnlyAttempt: { notifyDemoReadOnly(notificationClient) },
                     onUploadConfirmed: { files in startMedicineBoxRecognition(files: files) }
                 )
             }
@@ -129,6 +134,7 @@ struct MedicineBoxListPage: View {
                             notificationClient: notificationClient,
                             logger: logger,
                             onMedicineBoxesChanged: { _ in },
+                            isDemoReadOnly: isDemoReadOnly,
                             archiveMode: .archived
                         )
                     } label: {

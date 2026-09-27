@@ -222,6 +222,7 @@ enum HomeSheetKind: String, Sendable {
     case share
     case taskCenter
     case apiKeysSettings
+    case deviceAccountUpgrade
 }
 
 /// 首页全屏 Cover 轻量类型

@@ -138,6 +138,8 @@ struct HealthExamReportsListPage: View {
                 MedicalListBottomActionBar(
                     documentKind: Self.uploadDocumentKind,
                     isEnabled: memberID != nil,
+                    isDemoReadOnly: memberContextStore.context.selectedMember?.relationship == "demo",
+                    onDemoReadOnlyAttempt: { notifyDemoReadOnly(notificationClient) },
                     onUploadConfirmed: { files in startHealthExamReportRecognition(files: files) }
                 )
             }
