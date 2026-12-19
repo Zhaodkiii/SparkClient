@@ -6,7 +6,7 @@ enum MedicalDocumentCameraShapes {
     static let maskOpacity: Double = 0.38
 }
 
-struct MedicalDocumentCameraOutsideMask: Shape {
+nonisolated struct MedicalDocumentCameraOutsideMask: Shape {
     let cutoutRect: CGRect
     let cornerRadius: CGFloat
 
@@ -21,7 +21,7 @@ struct MedicalDocumentCameraOutsideMask: Shape {
     }
 }
 
-struct MedicalDocumentTopRoundedRectangle: Shape {
+nonisolated struct MedicalDocumentTopRoundedRectangle: Shape {
     let cornerRadius: CGFloat
 
     func path(in rect: CGRect) -> Path {
@@ -45,7 +45,7 @@ struct MedicalDocumentTopRoundedRectangle: Shape {
 }
 
 /// 参数化四角取景框；圆角与角段长度由 layout profile 提供。
-struct MedicalDocumentCameraViewfinderShape: Shape {
+nonisolated struct MedicalDocumentCameraViewfinderShape: Shape {
     var cornerRadiusFactor: CGFloat = 0.06
     var segmentFactor: CGFloat = 0.14
 

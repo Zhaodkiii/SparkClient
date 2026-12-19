@@ -330,7 +330,7 @@ private extension NutritionFoodCameraScreen {
     }
 }
 
-private struct NutritionFoodCameraOutsideMask: Shape {
+private nonisolated struct NutritionFoodCameraOutsideMask: Shape {
     let cutoutRect: CGRect
     let cornerRadius: CGFloat
 

@@ -84,6 +84,8 @@ final class AppLifecycleCoordinator: ObservableObject {
         defer { isAutomaticGuestLoginInProgress = false }
 
         logger.info("会话流程：无可恢复会话，开始自动游客登录", module: .auth)
+        // 首次登录的自动试用依赖国家信息，先等待匿名设备画像上报；失败仍允许登录。
+        await registerDeviceForSignedOutLaunchIfNeeded()
         do {
             let session = try await container.signInWithDeviceUseCase.execute()
             guard session.isDeviceAccount else {
@@ -225,7 +227,6 @@ final class AppLifecycleCoordinator: ObservableObject {
         do {
             try await RevenueCatClient.shared.identify(accountID: session.accountID)
             subscriptionSyncCoordinator.markBound(accountID: session.accountID)
-            subscriptionSyncCoordinator.synchronizeIfAllowed(reason: .sessionRestored)
         } catch {
             // RevenueCat identity sync must not block the app's normal login flow.
             logger.warning("RevenueCat：绑定账号失败 accountID=\(session.accountID) error=\(error.localizedDescription)", module: .auth)
@@ -281,6 +282,8 @@ final class AppLifecycleCoordinator: ObservableObject {
             return
         }
 
+        // 登记可能补发试用，随后再同步权益，避免读到补发前的非 Pro 状态。
+        subscriptionSyncCoordinator.synchronizeIfAllowed(reason: .sessionRestored)
         logger.debug("会话流程：准备步骤 bootstrapIfNeeded 开始 accountID=\(session.accountID)", module: .auth)
         await container.appBootstrapper.bootstrapIfNeeded(for: session)
         guard case .signedIn = sessionStore.state, isHandlingServerAuthInvalidation == false else {

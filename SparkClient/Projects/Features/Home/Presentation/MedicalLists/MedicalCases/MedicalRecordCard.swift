@@ -328,18 +328,6 @@ private struct MedicalFlowLayout: Layout {
     }
 }
 
-private struct AnyShape: Shape {
-    private let _path: @Sendable (CGRect) -> Path
-    
-    init<S: Shape>(_ shape: S) {
-        _path = shape.path(in:)
-    }
-    
-    func path(in rect: CGRect) -> Path {
-        _path(rect)
-    }
-}
-
 private struct StatusPill: View {
     let text: String
     let tint: Color

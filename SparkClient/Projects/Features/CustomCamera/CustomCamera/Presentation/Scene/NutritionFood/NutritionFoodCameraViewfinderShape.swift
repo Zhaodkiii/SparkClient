@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 相机取景框镂空四角边框形状（四个角仅绘制短线+圆角拐角，非完整矩形边框）
-struct NutritionFoodCameraViewfinderShape: Shape {
+nonisolated struct NutritionFoodCameraViewfinderShape: Shape {
     /// 绘制取景框路径
     /// - Parameter rect: 形状可用完整矩形区域
     /// - Returns: 取景框四角拐角路径
