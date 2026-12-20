@@ -67,15 +67,15 @@ actor FileTransferService {
             fileName: safeFileName
         )
 
+        let runtimeConfig = try await ossConfigurationStore.configurationForUpload(using: ossAPI)
         let ymd = Self.dayFormatter.string(from: Date())
         let objectKey = FileUtilities.makeObjectKey(
-            prefix: "SparkClient/\(ymd)",
+            prefix: "\(runtimeConfig.objectPrefix)/\(ymd)",
             uuidString: fileUuid,
             filename: safeFileName
         )
         let mimeType = FileUtilities.mimeType(forName: safeFileName)
 
-        let runtimeConfig = try await ossConfigurationStore.configurationForUpload(using: ossAPI)
         await MainActor.run {
             ossRuntimeConfigurator.updateConfiguration(
                 endpoint: runtimeConfig.endpointURL,

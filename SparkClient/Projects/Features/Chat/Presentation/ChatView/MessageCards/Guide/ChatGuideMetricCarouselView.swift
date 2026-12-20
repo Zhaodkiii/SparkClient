@@ -49,7 +49,8 @@ struct ChatGuideMetricCarouselView: View {
     /// 单个滑块页：有 destination builder 时整页包 NavigationLink（点击范围不含科普问题列表）。
     @ViewBuilder
     private func sectionPage(_ section: ChatGuideMetricSection) -> some View {
-        if let homeDestinationBuilder {
+        // Keep the binding button outside the dashboard navigation link.
+        if let homeDestinationBuilder, section.action?.kind != .bindHealth {
             NavigationLink {
                 homeDestinationBuilder(section.category)
             } label: {
@@ -152,7 +153,7 @@ private struct ChatGuideMetricSectionView: View {
             }
         case .unauthorized:
             ChatGuideMetricEmptyStateView(
-                title: L10n.text("chat.guide.section.state.unauthorized", fallback: "未授权健康数据"),
+                title: L10n.text("chat.guide.section.state.unauthorized", fallback: "请检查 Apple 健康绑定与授权"),
                 actionTitle: nil
             )
         case .empty:

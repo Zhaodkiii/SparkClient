@@ -17,22 +17,35 @@ import Combine
 import CoreMotion
 
 @MainActor class CustomCameraManagerMotionManager {
-    private(set) var parent: CustomCameraManager!
-    private(set) var manager: CMMotionManager = .init()
+    private(set) weak var parent: CustomCameraManager!
+    private var manager: CMMotionManager?
 }
 
 // MARK: Setup
 extension CustomCameraManagerMotionManager {
     func setup(parent: CustomCameraManager) {
+        guard manager == nil else { return }
+        let sensor = CMMotionManager()
+        guard sensor.isAccelerometerAvailable else { return }
         self.parent = parent
-        manager.accelerometerUpdateInterval = 0.05
-        manager.startAccelerometerUpdates(to: .current ?? .init(), withHandler: handleAccelerometerUpdates)
+        manager = sensor
+        sensor.accelerometerUpdateInterval = 0.05
+        sensor.startAccelerometerUpdates(to: .main) { [weak self, weak sensor] data, error in
+            // A queued callback from a previous preview must not update a new session.
+            guard let self, let sensor, self.manager === sensor, self.parent != nil else { return }
+            if let error {
+                let failure = error as NSError
+                SparkLogger.log(level: .warning, module: .camera,
+                                message: "Camera accelerometer unavailable domain=\(failure.domain) code=\(failure.code)")
+                self.reset()
+                return
+            }
+            if let data { self.handleAccelerometerUpdates(data) }
+        }
     }
 }
 private extension CustomCameraManagerMotionManager {
-    func handleAccelerometerUpdates(_ data: CMAccelerometerData?, _ error: Error?) {
-        guard let data, error == nil else { return }
-
+    func handleAccelerometerUpdates(_ data: CMAccelerometerData) {
         let newDeviceOrientation = getDeviceOrientation(data.acceleration)
         updateDeviceOrientation(newDeviceOrientation)
         updateUserBlockedScreenRotation()
@@ -98,6 +111,7 @@ private extension CustomCameraManagerMotionManager {
         (frontCameraOrientations.contains(parent.attributes.frameOrientation) && frontCameraOrientations.contains(newFrameOrientation))
     }
     func updateFrameOrientation(withAnimation shouldAnimate: Bool, newFrameOrientation: CGImagePropertyOrientation) { Task {
+        guard let parent else { return }
         await parent.cameraMetalView.beginCameraOrientationAnimation(if: shouldAnimate)
         parent.attributes.frameOrientation = newFrameOrientation
         parent.cameraMetalView.finishCameraOrientationAnimation(if: shouldAnimate)
@@ -107,6 +121,8 @@ private extension CustomCameraManagerMotionManager {
 // MARK: Reset
 extension CustomCameraManagerMotionManager {
     func reset() {
-        manager.stopAccelerometerUpdates()
+        manager?.stopAccelerometerUpdates()
+        manager = nil
+        parent = nil
     }
 }

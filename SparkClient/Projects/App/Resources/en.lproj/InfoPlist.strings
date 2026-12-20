@@ -1,6 +1,7 @@
 /* Privacy permission usage descriptions — English */
 "NSBluetoothAlwaysUsageDescription" = "Look Health uses Bluetooth to discover nearby devices for in-person member sharing.";
 "NSCameraUsageDescription" = "Look Health uses the camera to take photos in chats and preview them before sending.";
+"NSMotionUsageDescription" = "Look Health uses device motion while the camera is open to orient photos correctly.";
 "NSHealthShareUsageDescription" = "Look Health reads steps, weight, sleep, and heart rate to show basic health information.";
 "NSHealthUpdateUsageDescription" = "Look Health writes health records only when you choose to save them.";
 "NSLocalNetworkUsageDescription" = "Look Health uses the local network to connect to the server for account verification and data sync.";

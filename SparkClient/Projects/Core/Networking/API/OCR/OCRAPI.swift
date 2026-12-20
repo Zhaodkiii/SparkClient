@@ -10,6 +10,7 @@ struct OCRSTSCredentialsResponse: Decodable, Sendable {
     let bucketName: String?
     let region: String?
     let endpoint: String?
+    let objectPrefix: String?
 
 
     init(from decoder: Decoder) throws {
@@ -26,6 +27,8 @@ struct OCRSTSCredentialsResponse: Decodable, Sendable {
         self.expiration = Self.decodeExpiration(from: container)
         self.bucketName = try? container.decode(String.self, forKey: .key("bucketName"))
         self.region = try? container.decode(String.self, forKey: .key("region"))
+        self.objectPrefix = try container.decodeIfPresent(String.self, forKey: .key("objectPrefix"))
+            ?? container.decodeIfPresent(String.self, forKey: .key("object_prefix"))
         self.endpoint = try? container.decode(String.self, forKey: .key("endpoint"))
     }
 
@@ -36,7 +39,8 @@ struct OCRSTSCredentialsResponse: Decodable, Sendable {
         expiration: String?,
         bucketName: String? = nil,
         region: String? = nil,
-        endpoint: String? = nil
+        endpoint: String? = nil,
+        objectPrefix: String? = nil
     ) {
         self.accessKeyID = accessKeyID
         self.accessKeySecret = accessKeySecret
@@ -45,6 +49,7 @@ struct OCRSTSCredentialsResponse: Decodable, Sendable {
         self.bucketName = bucketName
         self.region = region
         self.endpoint = endpoint
+        self.objectPrefix = objectPrefix
     }
 
     private static func decodeExpiration(from container: KeyedDecodingContainer<CodableKey>) -> String? {

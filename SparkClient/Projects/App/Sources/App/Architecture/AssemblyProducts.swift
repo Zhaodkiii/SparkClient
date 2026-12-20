@@ -181,7 +181,6 @@ extension AppAssembly {
 
     static func makeBootstrapper(
         ai: AIAssemblyProduct,
-        notification: NotificationAssemblyProduct,
         chat: ChatAssemblyProduct,
         infrastructure: AppInfrastructureAssemblyProduct,
         backend: Backend,
@@ -190,7 +189,6 @@ extension AppAssembly {
         logger.info("AppAssembly 装配启动协调器", module: .general)
         return AppBootstrapper(
             aiConfigCenter: ai.aiConfigCenter,
-            medicalSyncService: notification.medicalSyncService,
             chatSyncSupervisor: chat.chatSyncSupervisor,
             ossConfigurationStore: infrastructure.ossConfigurationStore,
             ossAPI: backend.oss,
@@ -412,9 +410,7 @@ extension NotificationAssembly {
         let notificationClient = DefaultNotificationClient(publishUseCase: publishNotificationUseCase)
         let medicalSyncService = MedicalSyncService(
             preferenceRepository: medicalSyncPreferenceRepository,
-            medicalQueryAPI: backend.medicalQuery,
-            notificationClient: notificationClient,
-            logger: logger
+            medicalQueryAPI: backend.medicalQuery
         )
         let handleRemoteNotificationUseCase = HandleRemoteNotificationUseCase(
             routeCoordinator: routeCoordinator,

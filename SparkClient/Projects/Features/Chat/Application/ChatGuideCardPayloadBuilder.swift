@@ -44,7 +44,8 @@ struct ChatGuideCardPayloadBuilder: Sendable {
     func build(
         memberID: Int?,
         defaultMemberBindingEnabled: Bool = false,
-        healthDataAuthorized: Bool = true
+        healthDataAuthorized: Bool = true,
+        recentMedicalData: SparkMedicalSyncAPI.RemoteMemberCompleteData? = nil
     ) async -> ChatGuideCardPayload {
         let calendar = Calendar.current
         let now = Date()
@@ -64,7 +65,12 @@ struct ChatGuideCardPayloadBuilder: Sendable {
             healthDataAuthorized: healthDataAuthorized
         )
 
-        let completeData = await fetchCompleteData(memberID: memberID)
+        let completeData: SparkMedicalSyncAPI.RemoteMemberCompleteData?
+        if let recentMedicalData, recentMedicalData.memberId == memberID {
+            completeData = recentMedicalData
+        } else {
+            completeData = await fetchCompleteData(memberID: memberID)
+        }
         async let nutrition = makeNutritionSection(
             today: startOfToday,
             now: now,

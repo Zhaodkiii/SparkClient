@@ -27,6 +27,7 @@ struct SparkDeviceAPI {
         let device_id: String
         let user_id: Int?
         let push_token: String?
+        let push_environment: String?
         let notifications_enabled: Bool?
         let app_version: String
         let build_version: String
@@ -61,6 +62,7 @@ struct SparkDeviceAPI {
             device_id: state.deviceID,
             user_id: state.accountID,
             push_token: pushToken,
+            push_environment: SparkAPIContext.pushEnvironment,
             notifications_enabled: state.notificationsEnabled,
             app_version: state.appVersion,
             build_version: state.buildVersion,

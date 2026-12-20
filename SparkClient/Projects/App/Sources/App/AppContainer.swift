@@ -422,7 +422,6 @@ final class AppContainer {
         )
         let appBootstrapper = AppAssembly.makeBootstrapper(
             ai: ai,
-            notification: notification,
             chat: chat,
             infrastructure: infrastructure,
             backend: backend,
@@ -728,6 +727,12 @@ final class AppContainer {
             notificationClient: notificationClient,
             logger: logger
         )
+        created.onInitialMembersLoaded = { [medicalSyncService] in
+            await medicalSyncService.recordInitialMemberSync()
+        }
+        chatDetailViewModel.recentHomeMedicalData = { [weak created] memberID in
+            created?.recentMedicalData(memberID: memberID)
+        }
         cachedHomeViewModel = created
         return created
     }
@@ -807,6 +812,7 @@ final class AppContainer {
 
     /// 用户会话结束时，清理与会话绑定的 ViewModel，避免下次登录复用旧界面状态。
     func resetSessionScopedViewModels() {
+        chatDetailViewModel.recentHomeMedicalData = nil
         cachedHomeViewModel = nil
         cachedMedicalDocumentUploadViewModel = nil
         cachedSettingsViewModel = nil

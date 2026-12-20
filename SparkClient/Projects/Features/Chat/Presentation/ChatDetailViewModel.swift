@@ -553,6 +553,8 @@ final class ChatDetailViewModel: ObservableObject, ChatInlineToolInteractionCard
     var chatNotificationClient: any NotificationClient { notificationClient }
     var chatLogger: Logger { logger }
 
+    var recentHomeMedicalData: ((Int) -> SparkMedicalSyncAPI.RemoteMemberCompleteData?)?
+
     func updateCachedMemberCompleteData(_ data: SparkMedicalSyncAPI.RemoteMemberCompleteData?) {
         cachedMemberCompleteData = data
     }
@@ -578,7 +580,8 @@ final class ChatDetailViewModel: ObservableObject, ChatInlineToolInteractionCard
         )
         let sections = await guideCardPayloadBuilder.build(
             memberID: memberID,
-            healthDataAuthorized: healthAccess.isGranted
+            healthDataAuthorized: healthAccess.isGranted,
+            recentMedicalData: memberID.flatMap { recentHomeMedicalData?($0) }
         ).metricSections
         return ChatGuideMetricReloadResult(threadID: threadID, memberID: memberID, sections: sections)
     }

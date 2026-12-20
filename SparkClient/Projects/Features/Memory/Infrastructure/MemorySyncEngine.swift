@@ -34,7 +34,10 @@ actor MemorySyncEngine {
             result.pull = await engine.pullAllPages()
             await engine.outboxStore.discardCovered()
             result.push = await engine.outboxPipeline.pushPendingBatch()
+            // 首轮已拉到底且没有本地写入，无需立即重复拉取。失败、分页未尽和推送后仍需核对。
+            if result.pull.reachedEnd && !result.push.didAttemptPush { return result }
             let converge = await engine.pullAllPages()
+            result.pull.reachedEnd = converge.reachedEnd
             result.pull.pages += converge.pages
             result.pull.pulledEntries += converge.pulledEntries
             result.pull.pulledTombstones += converge.pulledTombstones
@@ -73,7 +76,8 @@ actor MemorySyncEngine {
             await repository.saveSyncCursor(result.cursor, pullSucceeded: true, errorCode: nil)
             summary.cursorAdvanced = true
             cursor = result.cursor
-            if result.hasMore == false || result.items.isEmpty {
+            summary.reachedEnd = !result.hasMore
+            if summary.reachedEnd || result.items.isEmpty {
                 break
             }
         }
@@ -94,6 +98,7 @@ actor MemorySyncEngine {
 }
 
 struct MemorySyncPullSummary: Sendable {
+    var reachedEnd = false
     var pages: Int = 0
     var pulledEntries: Int = 0
     var pulledTombstones: Int = 0

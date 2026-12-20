@@ -1316,7 +1316,7 @@
 /* 对话引导卡片（新会话首条系统消息） */
 "chat.guide.card.accessibility.label" = "健康对话引导卡片";
 "chat.guide.carousel.empty.title" = "暂无健康数据";
-"chat.guide.section.state.unauthorized" = "未授权健康数据";
+"chat.guide.section.state.unauthorized" = "请检查 Apple 健康绑定与授权";
 "chat.guide.section.state.empty" = "暂无数据";
 "chat.guide.section.state.failed" = "数据加载失败";
 "chat.guide.section.state.unavailable" = "健康数据不可用";

@@ -29,7 +29,7 @@ struct MemoryOutboxPipeline: Sendable {
             )
         }
 
-        var summary = MemoryOutboxPushSummary()
+        var summary = MemoryOutboxPushSummary(didAttemptPush: true)
         do {
             let result = try await remoteAPI.push(mutations: requests)
             let acksByID = Dictionary(uniqueKeysWithValues: result.acks.map { ($0.mutationId, $0) })
@@ -102,6 +102,7 @@ struct MemoryOutboxPipeline: Sendable {
 }
 
 struct MemoryOutboxPushSummary: Sendable {
+    var didAttemptPush = false
     var accepted: Int = 0
     var replayed: Int = 0
     var conflictsResolvedByServer: Int = 0

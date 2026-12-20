@@ -50,6 +50,51 @@ actor AIRuntimeConfigStore {
         cachedOwnerAccountID
     }
 
+    // 只有启动引导和同一 Pro 账号的自动权益同步允许复用。
+    private var lastStartupLoad: (account: Int64, time: ContinuousClock.Instant)?
+    private var overlayRequest: (id: UUID, account: Int64?, task: Task<AIRemoteSettingsPatch, Error>)?
+
+    func refreshOverlay(
+        provider: any AIRemoteConfigProvider, startupProAccountID: Int64?
+    ) async throws -> AIRemoteSettingsPatch? {
+        if let account = startupProAccountID {
+            if let lastStartupLoad, lastStartupLoad.account == account,
+               lastStartupLoad.time.duration(to: .now) < .seconds(10) {
+                return nil
+            }
+            if let active = overlayRequest, active.account == account {
+                let patch = try await active.task.value
+                return finishOverlay(patch, requestID: active.id)
+            }
+        }
+
+        invalidateOverlayRequest()
+        let id = UUID()
+        let task = Task { try await provider.fetchRemotePatch() }
+        overlayRequest = (id, startupProAccountID, task)
+        do {
+            let patch = try await task.value
+            return finishOverlay(patch, requestID: id)
+        } catch {
+            if overlayRequest?.id == id { overlayRequest = nil }
+            throw error
+        }
+    }
+
+    private func finishOverlay(_ patch: AIRemoteSettingsPatch, requestID: UUID) -> AIRemoteSettingsPatch? {
+        guard let request = overlayRequest, request.id == requestID else { return nil }
+        overlayRequest = nil
+        setProOverlay(patch.scenarioRemoteBundles, revision: patch.revision, smallTasks: patch.smallTasks)
+        if let account = request.account { lastStartupLoad = (account, .now) }
+        return patch
+    }
+
+    private func invalidateOverlayRequest() {
+        overlayRequest?.task.cancel()
+        overlayRequest = nil
+        lastStartupLoad = nil
+    }
+
     func setProOverlay(_ bundles: AIScenarioRemoteBundlesCollection?, revision: String?, smallTasks: [SmallTask] = []) {
         proBundles = bundles
         proRevision = revision
@@ -57,12 +102,14 @@ actor AIRuntimeConfigStore {
     }
 
     func clearProOverlay() {
+        invalidateOverlayRequest()
         proBundles = nil
         proRevision = nil
         proSmallTasks = []
     }
 
     func reset() {
+        invalidateOverlayRequest()
         localBundles = nil
         proBundles = nil
         proRevision = nil

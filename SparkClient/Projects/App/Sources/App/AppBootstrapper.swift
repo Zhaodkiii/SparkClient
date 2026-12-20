@@ -3,7 +3,6 @@ import Foundation
 @MainActor
 final class AppBootstrapper {
     private let aiConfigCenter: AIConfigCenter
-    private let medicalSyncService: MedicalSyncService
     private let chatSyncSupervisor: ChatSyncSupervisor?
     private let ossConfigurationStore: SparkOSSConfigurationStore
     private let ossAPI: SparkOSSAPI
@@ -14,14 +13,12 @@ final class AppBootstrapper {
 
     init(
         aiConfigCenter: AIConfigCenter,
-        medicalSyncService: MedicalSyncService,
         chatSyncSupervisor: ChatSyncSupervisor? = nil,
         ossConfigurationStore: SparkOSSConfigurationStore,
         ossAPI: SparkOSSAPI,
         logger: Logger = ConsoleLogger()
     ) {
         self.aiConfigCenter = aiConfigCenter
-        self.medicalSyncService = medicalSyncService
         self.chatSyncSupervisor = chatSyncSupervisor
         self.ossConfigurationStore = ossConfigurationStore
         self.ossAPI = ossAPI
@@ -55,9 +52,8 @@ final class AppBootstrapper {
         do {
             await aiConfigCenter.prewarm(ownerAccountID: session.accountID)
             if session.isPro {
-                await aiConfigCenter.refreshRemoteConfig()
+                await aiConfigCenter.refreshRemoteConfig(startupProAccountID: session.accountID)
             }
-            await medicalSyncService.bootstrapIfNeeded()
             await ossConfigurationStore.prefetchFromBackend(using: ossAPI)
             for scenario in AIScenario.allCases {
                 _ = try await aiConfigCenter.resolve(for: scenario)

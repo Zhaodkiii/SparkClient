@@ -43,6 +43,7 @@ struct SparkDeactivationAPI {
     }
 
     nonisolated enum AccountDeactivationVerification: Encodable {
+        case device(secret: String)
         case apple(identityToken: String, authorizationCode: String?, userIdentifier: String)
         case phone(otpId: String, code: String)
         case email(otpId: String, code: String)
@@ -51,6 +52,9 @@ struct SparkDeactivationAPI {
         func encode(to encoder: Encoder) throws {
             var container = encoder.container(keyedBy: CodableKey.self)
             switch self {
+            case .device(let secret):
+                try container.encode("device", forKey: .key("type"))
+                try container.encode(secret, forKey: .key("deviceSecret"))
             case .apple(let identityToken, let authorizationCode, let userIdentifier):
                 try container.encode("apple", forKey: .key("type"))
                 try container.encode(identityToken, forKey: .key("identityToken"))

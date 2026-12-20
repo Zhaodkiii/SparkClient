@@ -8,6 +8,7 @@ struct AliyunOSSRuntimeConfig: Sendable {
     let bucketName: String
     let region: String
     let endpointURL: String
+    let objectPrefix: String
     /// STS 过期时间（服务端 `expiration` 为 Unix 秒时解析；缺失则视为未知）
     let credentialExpiresAt: Date?
 
@@ -24,6 +25,12 @@ struct AliyunOSSRuntimeConfig: Sendable {
         self.bucketName = bucket
         self.region = region
         self.endpointURL = endpoint
+        let prefix = (response.objectPrefix ?? "SparkClient").trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard !prefix.isEmpty, !prefix.contains("\\"),
+              prefix.split(separator: "/", omittingEmptySubsequences: false).allSatisfy({
+                  !$0.isEmpty && $0 != "." && $0 != ".."
+              }) else { return nil }
+        self.objectPrefix = prefix
         self.credentialExpiresAt = Self.parseExpiration(response.expiration)
     }
 

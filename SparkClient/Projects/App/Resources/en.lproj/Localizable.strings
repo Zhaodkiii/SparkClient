@@ -1316,7 +1316,7 @@
 /* Chat guide card (first system message of a new conversation) */
 "chat.guide.card.accessibility.label" = "Health conversation guide card";
 "chat.guide.carousel.empty.title" = "No health data yet";
-"chat.guide.section.state.unauthorized" = "Health data not authorized";
+"chat.guide.section.state.unauthorized" = "Check Apple Health binding and access";
 "chat.guide.section.state.empty" = "No data yet";
 "chat.guide.section.state.failed" = "Failed to load data";
 "chat.guide.section.state.unavailable" = "Health data unavailable";

@@ -56,7 +56,13 @@ final class FitnessHealthKitStore: @unchecked Sendable {
         guard isHealthDataAvailable else {
             return FitnessMetricValue.healthPlaceholders
         }
-        try? await requestAuthorization()
+        do {
+            try await requestAuthorization()
+        } catch {
+            // Previously authorized metrics can still be read if a new request fails.
+            let failure = error as NSError
+            logger.warning("HealthKit 请求授权失败 domain=\(failure.domain) code=\(failure.code)", module: .fitness)
+        }
 
         let interval = Self.dayInterval(for: date)
         let start = interval.start

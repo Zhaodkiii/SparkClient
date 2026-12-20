@@ -215,7 +215,7 @@
 /* 對話引導卡片（新會話首條系統訊息） */
 "chat.guide.card.accessibility.label" = "健康對話引導卡片";
 "chat.guide.carousel.empty.title" = "暫無健康資料";
-"chat.guide.section.state.unauthorized" = "未授權健康資料";
+"chat.guide.section.state.unauthorized" = "請檢查 Apple 健康綁定與授權";
 "chat.guide.section.state.empty" = "暫無資料";
 "chat.guide.section.state.failed" = "資料載入失敗";
 "chat.guide.section.state.unavailable" = "健康資料不可用";

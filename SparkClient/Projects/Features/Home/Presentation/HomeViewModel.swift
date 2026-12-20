@@ -58,6 +58,19 @@ final class HomeViewModel: ObservableObject {
     private let logModule = LogModule.home
     /// 标记首页首次初始化加载是否正在执行，防止并发重复请求
     private var isInitialLoadInFlight = false
+    var onInitialMembersLoaded: (() async -> Void)?
+    private var medicalLoadedAt: ContinuousClock.Instant?
+
+    /// 仅供启动时的聊天引导复用刚加载的同一份档案。手动刷新仍通过 load 请求。
+    func recentMedicalData(memberID: Int) -> SparkMedicalSyncAPI.RemoteMemberCompleteData? {
+        guard let medicalLoadedAt, medicalLoadedAt.duration(to: .now) < .seconds(10),
+              !isLoadingMedical, case .signedIn(let session) = sessionStore.state,
+              let dashboard, dashboard.session.accountID == session.accountID,
+              selectedMemberID == memberID, dashboard.selectedMemberID == memberID,
+              let data = dashboard.medical.completeData, data.memberId == memberID else { return nil }
+        return data
+    }
+
     /// Combine订阅信号存储集合，用于生命周期销毁时释放监听
     private var cancellables: Set<AnyCancellable> = []
 
@@ -119,8 +132,13 @@ final class HomeViewModel: ObservableObject {
 
         isInitialLoadInFlight = true
         defer { isInitialLoadInFlight = false }
+        guard case .signedIn(let initial) = sessionStore.state else { return }
         await load(syncRemote: syncRemote)
-        await fetchPendingInvitesIfNeeded()
+        // 成功路径已在 load 内刷新邀请。首页失败时，邀请仍可独立使用。
+        if dashboard == nil, case .signedIn(let current) = sessionStore.state,
+           current.accountID == initial.accountID, !Task.isCancelled {
+            await fetchPendingInvitesIfNeeded()
+        }
     }
 
     /// 强制刷新首页大盘，并临时占用首屏加载锁，避免 `HealthHomeView` 首次出现时重复拉取。
@@ -150,6 +168,7 @@ final class HomeViewModel: ObservableObject {
         )
 
         // 标记医疗摘要分片加载中
+        medicalLoadedAt = nil
         isLoadingMedical = true
         let medicalResult: HomeMedicalLoadResult
         do {
@@ -186,12 +205,19 @@ final class HomeViewModel: ObservableObject {
             selectedMemberID: medicalResult.selectedMemberID,
             medical: medical
         )
+        guard case .signedIn(let current) = sessionStore.state,
+              current.accountID == session.accountID else { return }
+        medicalLoadedAt = medical.completeData == nil ? nil : .now
         dashboard = loaded
         // 同步更新当前选中成员ID
         selectedMemberID = loaded.selectedMember?.id
         // 同步更新全局成员上下文仓库
         memberContextStore.update(members: loaded.members, selectedMemberID: loaded.selectedMemberID)
         errorMessage = nil
+        if let onInitialMembersLoaded {
+            self.onInitialMembersLoaded = nil
+            await onInitialMembersLoaded()
+        }
         // 加载当前选中成员的健康模块配置
         await loadCurrentMemberModuleSettings()
 

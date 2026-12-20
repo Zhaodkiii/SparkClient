@@ -69,6 +69,8 @@ final class SparkNetworkEngine {
     /// 原始发送接口，供 Operation 层复用。
     /// 负责完整的串行调度、重试、鉴权和 ETag 合并，但不负责 JSON 解码。
     func sendRaw(_ request: SparkNetworkRequest) async throws -> SparkNetworkResponse {
+        let generation = await authProvider.sessionGeneration()
+        var refreshed = false
         let serialKey = request.strategy.serialKey ?? request.path
 
         var retryCount = 0
@@ -81,14 +83,20 @@ final class SparkNetworkEngine {
 
             do {
                 let response = try await gate.enqueue(serialKey: serialKey, priority: priority) {
-                    try await self.performAttempt(request)
+                    try await self.authProvider.requireSession(generation)
+                    let result = try await self.performAttempt(request, generation: generation)
+                    try await self.authProvider.requireSession(generation)
+                    return result
                 }
 
                 // 401：强制刷新 token 后重试；`AuthTokenProvider` 内会去重并发刷新。
-                if request.strategy.requiresAuth, response.httpResponse.statusCode == 401, retryCount < request.strategy.retryConfig.maxRetryCount + 1 {
+                if request.strategy.requiresAuth, response.httpResponse.statusCode == 401, !refreshed {
+                    refreshed = true
                     logger.info(SparkNetworkingStrings.HTTPClient.authRefreshTriggered(path: request.path), module: .network)
                     do {
-                        _ = try await authProvider.forceRefreshTokens()
+                        _ = try await authProvider.forceRefreshTokens(expectedGeneration: generation)
+                    } catch is CancellationError {
+                        throw CancellationError()
                     } catch {
                         let backendError = try? decodeBackendError(from: response.data)
                         postAuthInvalidationIfNeeded(
@@ -199,7 +207,7 @@ final class SparkNetworkEngine {
     // MARK: - 单次请求：组装与发送
 
     /// 构建 `URLRequest`，注入鉴权与 ETag，经 transport 发送并做 304 合并（若启用）。
-    private func performAttempt(_ request: SparkNetworkRequest) async throws -> SparkNetworkResponse {
+    private func performAttempt(_ request: SparkNetworkRequest, generation: UInt64) async throws -> SparkNetworkResponse {
         var urlComponents = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)
         // 手动拼接 path，避免 `URLComponents` 与 base 斜杠重复或缺失。
         let basePath = urlComponents?.path ?? ""
@@ -261,7 +269,10 @@ final class SparkNetworkEngine {
             urlRequest = etagInterceptor.applyIfNoneMatch(to: urlRequest, cacheKey: cacheKey, request: request)
         }
 
+        SparkAPIContext.apply(to: &urlRequest)
+        try await authProvider.requireSession(generation)
         let transportResponse = try await transport.send(urlRequest)
+        try await authProvider.requireSession(generation)
         if let cacheKey, request.strategy.allowETag {
             // 更新本地 ETag/304 合并 body。
             return etagInterceptor.intercept(

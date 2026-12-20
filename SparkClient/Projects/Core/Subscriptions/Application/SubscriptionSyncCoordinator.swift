@@ -112,11 +112,17 @@ final class SubscriptionSyncCoordinator: ObservableObject {
             do {
                 let summary = try await self.api.synchronize()
                 guard !Task.isCancelled else { return }
+                guard case .signedIn(let current) = self.sessionStore.state,
+                      current.accountID == requestedAccountID else { return }
+                let unchangedPro = current.isPro && summary.isPro
+                let automatic = !force && (reason == .sessionRestored || reason == .foreground)
                 self.apply(summary, requestedAccountID: requestedAccountID)
-                await self.aiConfigCenter.refreshRemoteConfig()
+                await self.aiConfigCenter.refreshRemoteConfig(
+                    startupProAccountID: automatic && unchangedPro ? requestedAccountID : nil
+                )
                 self.syncState = summary.syncState == "pending_retry" ? .pendingRetry : .idle
                 self.logger.info(
-                    "订阅：服务端同步完成 reason=\(reason.rawValue) isPro=\(summary.isPro)，AI 配置已刷新",
+                    "订阅：服务端同步完成 reason=\(reason.rawValue) isPro=\(summary.isPro)",
                     module: .auth
                 )
             } catch {

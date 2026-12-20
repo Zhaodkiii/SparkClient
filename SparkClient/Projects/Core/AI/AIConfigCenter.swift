@@ -264,15 +264,18 @@ final class AIConfigCenter {
 
     // MARK: - 远程配置
     /// 刷新远程 AI 配置
-    func refreshRemoteConfig() async {
+    func refreshRemoteConfig(startupProAccountID: Int64? = nil) async {
         guard let remoteProvider else { return }
         do {
-            let patch = try await remoteProvider.fetchRemotePatch()
-            await runtimeConfigStore.setProOverlay(patch.scenarioRemoteBundles, revision: patch.revision, smallTasks: patch.smallTasks)
+            guard let patch = try await runtimeConfigStore.refreshOverlay(
+                provider: remoteProvider, startupProAccountID: startupProAccountID
+            ) else { return }
             logger.info(
                 "远程 AI 场景模型已载入内存，revision=\(patch.revision ?? "unknown")",
                 module: .aiConfig
             )
+        } catch is CancellationError {
+            return
         } catch {
             logger.error("\(error)")
             logger.error("远程 AI 配置刷新失败：\(error.localizedDescription)", module: .aiConfig)

@@ -56,7 +56,7 @@ final class DefaultAccountManagementRepository: AccountManagementRepository {
                 email: email,
                 bundleId: bundleId,
                 deviceId: deviceId,
-                scene: "login"
+                scene: "account_deactivation"
             )
             return AccountVerificationRequestContext(channel: channel, otpID: result.otpId, expiresIn: result.expiresIn)
         case .apple:
@@ -230,6 +230,11 @@ final class DefaultAccountManagementRepository: AccountManagementRepository {
     func submitDeactivation(options: AccountDeactivationOptions, verification: AccountDeactivationVerification) async throws -> AccountDeactivationSubmission {
         let apiVerification: SparkDeactivationAPI.AccountDeactivationVerification
         switch verification {
+        case .device:
+            guard let secret = SparkKeychain.loadDeviceSecret(), !secret.isEmpty else {
+                throw AccountManagementError.missingVerificationProof
+            }
+            apiVerification = .device(secret: secret)
         case .apple(let identityToken, let authorizationCode, let userIdentifier):
             apiVerification = .apple(
                 identityToken: identityToken,

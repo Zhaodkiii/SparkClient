@@ -61,7 +61,7 @@ struct SparkOTPAPI {
             let scene: String
         }
 
-        let identityAuthScenes: Set<String> = ["identity_bind", "identity_change"]
+        let identityAuthScenes: Set<String> = ["account_deactivation", "identity_bind", "identity_change", "identity_reauth"]
         let requiresAuth = identityAuthScenes.contains(scene)
         let operation = CacheableSparkNetworkOperation(
             name: "OTP.RequestEmail",
@@ -175,7 +175,7 @@ struct SparkOTPAPI {
             let user_id: Int?
         }
 
-        let identityAuthScenes: Set<String> = ["account_deactivation", "identity_bind", "identity_change"]
+        let identityAuthScenes: Set<String> = ["account_deactivation", "identity_bind", "identity_change", "identity_reauth"]
         let requiresAuth = userId != nil || identityAuthScenes.contains(scene)
         let operation = CacheableSparkNetworkOperation(
             name: "OTP.RequestPhone",

@@ -113,6 +113,7 @@ extension CustomCameraManager {
                 module: .camera,
                 message: "CustomCameraManager: 跳过初始化，采集会话已在运行"
             )
+            motionManager.setup(parent: self)
             resumePreviewUI()
             attributes.sessionState = .running
             attributes.isSessionReady = true
@@ -136,9 +137,9 @@ extension CustomCameraManager {
         try setupDeviceOutput()
         try setupFrameRecorder()
         notificationCenterManager.setup(parent: self)
-        motionManager.setup(parent: self)
         try cameraMetalView.setup(parent: self)
         cameraGridView.setup(parent: self)
+        motionManager.setup(parent: self)
 
         startSession()
     }
@@ -356,6 +357,7 @@ extension CustomCameraManager {
         guard attributes.sessionState != .backgrounded else { return }
 
         isAppBackgrounding = true
+        motionManager.reset()
         attributes.sessionState = .backgrounded
         attributes.isSessionReady = false
         videoOutput.reset()
@@ -396,6 +398,7 @@ extension CustomCameraManager {
         )
 
         if captureSession.isRunning, photoOutput.parent != nil {
+            motionManager.setup(parent: self)
             resumePreviewUI()
             attributes.sessionState = .running
             attributes.isSessionReady = true

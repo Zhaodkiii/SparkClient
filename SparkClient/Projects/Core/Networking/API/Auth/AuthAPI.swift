@@ -330,6 +330,9 @@ struct SparkAuthAPI {
 
     /// 冷启动刷新当前账号会话（含最新 `is_pro`），需有效 access token。
     struct CurrentSessionResult: Decodable {
+        var bundleId: String? = nil
+        var identityScope: String? = nil
+        var sessionRevision: Int? = nil
         let userId: Int
         let email: String?
         let displayName: String?
@@ -382,6 +385,10 @@ struct SparkAuthAPI {
 
         let response = try await configuration.execute(operation)
         let result = try APIResponseDecoder.decodeWrappedData(CurrentSessionResult.self, from: response)
+        if let returnedBundle = result.bundleId, !returnedBundle.isEmpty,
+           returnedBundle != Bundle.main.bundleIdentifier {
+            throw SparkNetworkError.invalidResponse
+        }
         configuration.logger.info(
             "认证解码：当前会话刷新成功 userId=\(result.userId) isPro=\(result.isPro ?? false) isDeviceAccount=\(result.isDeviceAccount ?? false)",
             module: .auth

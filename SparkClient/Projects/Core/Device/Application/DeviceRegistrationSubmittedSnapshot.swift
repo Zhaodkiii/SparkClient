@@ -11,6 +11,7 @@ struct DeviceRegistrationSubmittedSnapshot: Codable, Equatable, Sendable {
     var regionCode: String
     var notificationsEnabled: Bool?
     var pushTokenHash: String?
+    var pushEnvironment: String? = nil
     var authorizationStatusRaw: Int?
 
     static func from(
@@ -26,6 +27,7 @@ struct DeviceRegistrationSubmittedSnapshot: Codable, Equatable, Sendable {
             regionCode: state.regionCode,
             notificationsEnabled: state.notificationsEnabled,
             pushTokenHash: Self.hashPushToken(state.pushToken),
+            pushEnvironment: SparkAPIContext.pushEnvironment,
             authorizationStatusRaw: authorizationStatusRaw
         )
     }
