@@ -165,7 +165,7 @@ struct TaskCreateView: View {
                 Stepper(
                     String(format: NSLocalizedString("task.field.duration_minutes", comment: "%d 分钟"), draft.exerciseDurationMin),
                     value: $draft.exerciseDurationMin,
-                    in: 5...240,
+                    in: isPreviewEditMode ? 0...max(240, draft.exerciseDurationMin) : 5...240,
                     step: 5
                 )
                 TextField(NSLocalizedString("task.field.intensity", comment: "强度"), text: $draft.exerciseIntensity)
@@ -176,7 +176,7 @@ struct TaskCreateView: View {
                 Stepper(
                     String(format: NSLocalizedString("task.detail.diet_calories", comment: "%d kcal"), draft.dietCalorieTarget),
                     value: $draft.dietCalorieTarget,
-                    in: 100...3000,
+                    in: isPreviewEditMode ? 0...max(3000, draft.dietCalorieTarget) : 100...3000,
                     step: 50
                 )
                 TextField(NSLocalizedString("task.field.food_recommend", comment: "食物推荐"), text: $draft.dietFoodRecommend, axis: .vertical)

@@ -117,7 +117,7 @@ struct ChatComposerView: View {
         VStack(spacing: 8) {
             ChatComposerContextTaskBar(
                 boundMemberID: nil,
-                isSending: stateStore.isSending,
+                isSending: stateStore.isGenerating(in: threadID),
                 smallTasks: smallTasks,
                 healthResourceRefs: [],
                 onAskReport: {},
@@ -188,6 +188,7 @@ struct ChatComposerView: View {
                     minimumHeight: 24,
                     maximumHeight: 110
                 )
+                .id(threadID)
                 .frame(height: inputHeight)
             }
         }
@@ -204,16 +205,16 @@ struct ChatComposerView: View {
     }
 
     private var sendButton: some View {
-        Button(action: stateStore.isSending ? onCancel : onSend) {
-            Image(systemName: stateStore.isSending ? "stop.circle.fill" : "paperplane.fill")
+        Button(action: stateStore.isGenerating(in: threadID) ? onCancel : onSend) {
+            Image(systemName: stateStore.isGenerating(in: threadID) ? "stop.circle.fill" : "paperplane.fill")
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(sendButtonForegroundColor)
                 .frame(width: 42, height: 42)
                 .background(Circle().fill(sendButtonBackgroundColor))
         }
         .buttonStyle(.plain)
-        .disabled(stateStore.isSending == false && canSendText == false)
-        .accessibilityLabel(stateStore.isSending ? L10n.text("chat.input.stop") : L10n.text("chat.input.send"))
+        .disabled(stateStore.isGenerating(in: threadID) == false && canSendText == false)
+        .accessibilityLabel(stateStore.isGenerating(in: threadID) ? L10n.text("chat.input.stop") : L10n.text("chat.input.send"))
     }
 
     private var attachmentStrip: some View {
@@ -242,7 +243,7 @@ struct ChatComposerView: View {
     }
 
     private var sendButtonBackgroundColor: Color {
-        if stateStore.isSending {
+        if stateStore.isGenerating(in: threadID) {
             return Color(uiColor: .systemRed)
         }
         if canSendText {
@@ -255,7 +256,7 @@ struct ChatComposerView: View {
     }
 
     private var sendButtonForegroundColor: Color {
-        if stateStore.isSending || canSendText {
+        if stateStore.isGenerating(in: threadID) || canSendText {
             return .white
         }
         return .secondary
@@ -428,72 +429,6 @@ private struct ChatComposerAttachmentSheet: View {
             )
         }
         .buttonStyle(.plain)
-    }
-}
-
-private struct ChatComposerTextView: UIViewRepresentable {
-    @Binding var text: String
-    @Binding var measuredHeight: CGFloat
-    let minimumHeight: CGFloat
-    let maximumHeight: CGFloat
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(self)
-    }
-
-    func makeUIView(context: Context) -> UITextView {
-        let textView = UITextView()
-        textView.delegate = context.coordinator
-        textView.backgroundColor = .clear
-        textView.isScrollEnabled = false
-        textView.showsVerticalScrollIndicator = true
-        textView.font = UIFont.preferredFont(forTextStyle: .body)
-        textView.textContainerInset = .zero
-        textView.textContainer.lineFragmentPadding = 0
-        textView.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        return textView
-    }
-
-    func updateUIView(_ uiView: UITextView, context: Context) {
-        // CHAT-000035：详情页原地切换 Thread 后 UIKit Coordinator 可能被复用；
-        // 先更新当前 Binding，确保输入回写到当前 Thread 的草稿。
-        context.coordinator.parent = self
-        if uiView.text != text {
-            uiView.text = text
-        }
-        recalculateHeight(for: uiView)
-    }
-
-    private func recalculateHeight(for textView: UITextView) {
-        let fittingSize = CGSize(width: max(textView.bounds.width, 1), height: .greatestFiniteMagnitude)
-        let measured = textView.sizeThatFits(fittingSize).height
-        let nextHeight = min(max(measured, minimumHeight), maximumHeight)
-        let shouldScroll = measured > maximumHeight
-
-        if textView.isScrollEnabled != shouldScroll {
-            textView.isScrollEnabled = shouldScroll
-        }
-        if shouldScroll == false && textView.contentOffset != .zero {
-            textView.setContentOffset(.zero, animated: false)
-        }
-        if abs(measuredHeight - nextHeight) > 0.5 {
-            DispatchQueue.main.async {
-                measuredHeight = nextHeight
-            }
-        }
-    }
-
-    final class Coordinator: NSObject, UITextViewDelegate {
-        var parent: ChatComposerTextView
-
-        init(_ parent: ChatComposerTextView) {
-            self.parent = parent
-        }
-
-        func textViewDidChange(_ textView: UITextView) {
-            parent.text = textView.text
-            parent.recalculateHeight(for: textView)
-        }
     }
 }
 

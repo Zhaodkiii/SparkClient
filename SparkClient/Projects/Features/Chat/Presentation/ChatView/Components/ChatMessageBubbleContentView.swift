@@ -74,31 +74,26 @@ struct ChatMessageBubbleContentView: View {
     let cachedMemberCompleteData: SparkMedicalSyncAPI.RemoteMemberCompleteData?
     let onHealthResourceUnavailableTap: () -> Void
     let healthResourceDestinationFactory: (HealthResourceReference) -> AnyView
-    let onHeightChangingUpdate: (@escaping () -> Void) -> Void
 
     var body: some View {
+        let layout = ChatMessageLayout(
+            blocks: effectiveBlocks, role: message.role, bodyFocused: conversationCardStyle == .bodyFocused,
+            separateResults: separatesToolPresentationsInBodyFocused
+        )
+        let context = renderContext
         VStack(alignment: .leading, spacing: 6) {
-            if shouldUseBodyFocusedLayout {
-                if chatToolTracePayload.rows.isEmpty == false {
-                    ChatToolTraceDisclosureView(
-                        payload: chatToolTracePayload,
-                        displayMode: toolTraceDisplayMode,
-                        collapseToolsWhileStreaming: collapseToolsWhileStreaming,
-                        onHeightChangingUpdate: onHeightChangingUpdate
-                    ) {
-                        ForEach(chatToolTraceTimelineNodes) { node in
-                            node.render(context: renderContext)
-                        }
-                    }
+            if !layout.trace.isEmpty {
+                ChatToolTraceDisclosureView(
+                    payload: ChatToolTracePresentationModel(message: message, blocks: layout.traceBlocks),
+                    displayMode: toolTraceDisplayMode,
+                    collapseToolsWhileStreaming: collapseToolsWhileStreaming
+                ) {
+                    ForEach(layout.trace) { $0.render(context: context) }
                 }
-
-                ForEach(bodyFocusedTimelineNodes) { node in
-                    node.render(context: renderContext)
-                }
-            } else {
-                ForEach(effectiveTimeline) { node in
-                    node.render(context: renderContext)
-                }
+            }
+            ForEach(layout.body) { $0.render(context: context) }
+            if layout.trace.isEmpty && layout.body.isEmpty && message.role == .assistant && message.deliveryState == .sending {
+                ChatReplyProgress()
             }
 #if DEBUG
             billingFooter
@@ -159,8 +154,7 @@ struct ChatMessageBubbleContentView: View {
             cachedMemberCompleteData: cachedMemberCompleteData,
             healthResourceReferenceCount: healthResourceReferenceCount,
             onHealthResourceUnavailableTap: onHealthResourceUnavailableTap,
-            healthResourceDestinationFactory: healthResourceDestinationFactory,
-            onHeightChangingUpdate: onHeightChangingUpdate
+            healthResourceDestinationFactory: healthResourceDestinationFactory
         )
     }
 
@@ -172,158 +166,12 @@ struct ChatMessageBubbleContentView: View {
         var blocks = message.blocks
 
         if let translatedText, translatedText.isEmpty == false {
+            let translationID = blocks.first { $0.kind == .translatedText }?.id ?? message.clientMessageID
             blocks.removeAll { $0.kind == .translatedText }
-            blocks.append(ChatMessageBlock(kind: .translatedText, text: translatedText, createdAt: message.createdAt, updatedAt: message.createdAt))
+            blocks.append(ChatMessageBlock(id: translationID, kind: .translatedText, text: translatedText, createdAt: message.createdAt, updatedAt: message.createdAt))
         }
 
         return blocks
-    }
-
-    private var effectiveTimeline: [ChatMessageTimelineNode] {
-        ChatMessageTimelineProjector.project(blocks: effectiveBlocks, messageRole: message.role)
-    }
-
-    private var shouldUseBodyFocusedLayout: Bool {
-        message.role != .user && conversationCardStyle == .bodyFocused
-    }
-
-    private var chatToolTraceBlocks: [ChatMessageBlock] {
-        effectiveTimeline.flatMap { node in
-            switch node.content {
-            case .block(let block) where block.kind == .deepThought:
-                return [block]
-            case .tool(let toolNode):
-                let toolBlocks = [toolNode.toolBlock].compactMap { $0 }
-                if separatesToolPresentationsInBodyFocused {
-                    return toolBlocks
-                }
-                return toolBlocks + toolNode.presentations
-            default:
-                return []
-            }
-        }
-    }
-
-    private var chatToolTraceTimelineNodes: [ChatMessageTimelineNode] {
-        if separatesToolPresentationsInBodyFocused == false {
-            return effectiveTimeline.filter { node in
-                switch node.content {
-                case .block(let block):
-                    return block.kind == .deepThought
-                case .tool:
-                    return true
-                case .healthResourceReferenceGroup:
-                    return false
-                }
-            }
-        }
-
-        return effectiveTimeline.compactMap { node in
-            switch node.content {
-            case .block(let block):
-                return block.kind == .deepThought ? node : nil
-            case .tool(let toolNode):
-                guard toolNode.toolBlock != nil else { return nil }
-                let traceOnlyNode = ChatToolTimelineNode(
-                    id: toolNode.id,
-                    toolCallID: toolNode.toolCallID,
-                    toolBlock: toolNode.toolBlock,
-                    presentations: []
-                )
-                return ChatMessageTimelineNode(id: node.id, content: .tool(traceOnlyNode))
-            case .healthResourceReferenceGroup:
-                return nil
-            }
-        }
-    }
-
-    private var bodyFocusedTimelineNodes: [ChatMessageTimelineNode] {
-        if separatesToolPresentationsInBodyFocused == false {
-            return effectiveTimeline.filter { node in
-                switch node.content {
-                case .block(let block):
-                    return block.kind != .deepThought
-                case .tool:
-                    return false
-                case .healthResourceReferenceGroup:
-                    return true
-                }
-            }
-        }
-
-        let nodes = effectiveTimeline.flatMap { node -> [ChatMessageTimelineNode] in
-            switch node.content {
-            case .block(let block):
-                return block.kind == .deepThought ? [] : [node]
-            case .tool(let toolNode):
-                return toolNode.presentations.map { presentation in
-                    ChatMessageTimelineNode(id: presentation.id, content: .block(presentation))
-                }
-            case .healthResourceReferenceGroup:
-                return [node]
-            }
-        }
-        return nodes.isEmpty ? effectiveTimeline : nodes
-    }
-
-    private var chatToolTracePayload: ChatToolTracePresentationModel {
-        ChatToolTracePresentationModel(
-            message: message,
-            blocks: chatToolTraceBlocks,
-            metadata: metadata
-        )
-    }
-
-    var actionButtonsHStack: some View {
-        
-        HStack(spacing: 10) {
-            Button(action: onCopy) {
-                Image(systemName: "square.on.square")
-            }
-            .font(.caption)
-            
-            Button(role: .destructive, action: onDelete) {
-                Image(systemName: "trash")
-            }
-            .font(.caption)
-            
-            if message.role == .assistant {
-                Button(action: onToggleSpeech) {
-                    Image(systemName: isSpeaking ? "pause.circle" : "waveform")
-                }
-                .font(.caption)
-                
-                Button(action: onToggleTranslate) {
-                    if isTranslating {
-                        ProgressView().scaleEffect(0.8)
-                    } else {
-                        Image(systemName: translatedText?.isEmpty == false ? "trash" : "globe")
-                    }
-                }
-                .font(.caption)
-                
-                Button(action: onOpenNetworkSearch) {
-                    Image(systemName: "network")
-                }
-                .font(.caption)
-                
-                Button(action: onSaveMessageToKnowledge) {
-                    if isSavingMessage {
-                        ProgressView().scaleEffect(0.8)
-                    } else {
-                        Image(systemName: isSavedMessage ? "checkmark.circle.fill" : "square.and.arrow.down")
-                    }
-                }
-                .font(.caption)
-                
-                Button(action: onGenerateKnowledgeCardsPreview) {
-                    Image(systemName: combinedKnowledgeCards.isEmpty ? "backpack" : "backpack.fill")
-                }
-                .font(.caption)
-            }
-        }
-        .foregroundStyle(.secondary)
-        
     }
 
 #if DEBUG
@@ -347,10 +195,6 @@ struct ChatMessageBubbleContentView: View {
     }
 #endif
 
-    private var shouldRenderErrorCard: Bool {
-        message.deliveryState == .failed && message.role != .user
-    }
-
     private var errorCardBodyText: String {
         let trimmed = message.blocks
             .compactMap(\.text)
@@ -366,29 +210,18 @@ struct ChatMessageBubbleContentView: View {
         return L10n.text("chat.error_card.generic_body")
     }
 
-    private var operationalMeta: (state: String, description: String)? {
-        guard message.deliveryState == .sending else { return nil }
-        guard let toolBlock = message.blocks.last(where: { $0.kind == .tool }) else {
-            let storedState = metadata.operationalState?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let storedDesc = metadata.operationalDescription?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            guard storedState.isEmpty == false || storedDesc.isEmpty == false else { return nil }
-            return (storedState, storedDesc)
-        }
+}
 
-        let toolName = toolBlock.toolName?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let toolContent = toolBlock.text?.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let meta = ChatToolRuntimeAttachmentBuilder.makeOperationalMeta(
-            toolName: toolName,
-            toolContent: toolContent
-        ) {
-            return meta
+struct ChatReplyProgress: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            ProgressView().controlSize(.small)
+            Text(L10n.text("chat.progress.thinking")).foregroundStyle(.secondary)
         }
-
-        let displayName = ChatToolRuntimeAttachmentBuilder.localizedDisplayName(for: toolName)
-        let fallbackState = L10n.text("chat.bubble.tool.operating_prefix", fallback: "Using tool: ") + displayName
-        return (fallbackState, "")
+        .font(.subheadline)
+        .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
-
 }
 
 struct ChatSmallTaskMessageCard: View {
@@ -400,7 +233,7 @@ struct ChatSmallTaskMessageCard: View {
             onOpen?(payload)
         } label: {
             HStack(alignment: .top, spacing: 10) {
-                Image(systemName: payload.displayIcon)
+                Image(systemName: UIImage(systemName: payload.displayIcon) == nil ? "checklist" : payload.displayIcon)
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 34, height: 34)
@@ -434,7 +267,68 @@ struct ChatSmallTaskMessageCard: View {
     }
 }
 
-private struct ChatMessageTimelineNode: Identifiable {
+/// Project each block once. A trace-only reply is valid while waiting for
+/// the first answer token. Never copy trace nodes into an empty body.
+struct ChatMessageLayout {
+    private(set) var trace = [ChatMessageTimelineNode]()
+    private(set) var body = [ChatMessageTimelineNode]()
+    private(set) var traceBlocks = [ChatMessageBlock]()
+
+    init(blocks: [ChatMessageBlock], role: ChatMessageRole, bodyFocused: Bool, separateResults: Bool) {
+        let task = role == .user ? blocks.compactMap(\.smallTaskCard).first : nil
+        let visible = blocks.filter { block in
+            guard block.kind == .text else { return true }
+            guard let text = block.text, !text.isEmpty else { return false }
+            // Earlier versions stored the task label and brief twice.
+            if let task {
+                let prefix = "小任务：" + task.name
+                if text == prefix || text == prefix + "\n" + task.brief.trimmingCharacters(in: .whitespacesAndNewlines) {
+                    return false
+                }
+            }
+            return true
+        }
+        let nodes = ChatMessageTimelineProjector.project(blocks: visible, messageRole: role)
+        guard bodyFocused, role != .user else { body = nodes; return }
+        for node in nodes {
+            switch node.content {
+            case .block(let block) where block.kind == .deepThought || block.kind == .tool:
+                trace.append(node)
+                traceBlocks.append(block)
+            case .tool(var tool):
+                var folded = [ChatMessageBlock]()
+                for card in tool.presentations {
+                    // Never hide a decision or a consent request inside a folded trace.
+                    if separateResults || tool.toolBlock == nil || Self.requiresAction(card.kind) {
+                        body.append(ChatMessageTimelineNode(id: card.id, content: .block(card)))
+                    } else {
+                        folded.append(card)
+                    }
+                }
+                if let call = tool.toolBlock {
+                    tool.presentations = folded
+                    traceBlocks.append(call)
+                    trace.append(ChatMessageTimelineNode(id: node.id, content: .tool(tool)))
+                }
+            default:
+                body.append(node)
+            }
+        }
+    }
+
+    private static func requiresAction(_ kind: ChatMessageBlockKind) -> Bool {
+        switch kind {
+        case .taskCards, .pendingMemberToolCards, .toolQuestionCards, .toolMemberSelectionCards,
+             .healthResourceCandidateCards, .toolConsentCards, .locationPermissionCards, .weatherConfigCard,
+             .structuredHealthCards, .nutritionCards, .medicalRiskNotice, .medicalDisclaimerCard, .captureCard:
+            return true
+        default:
+            return false
+        }
+    }
+}
+
+struct ChatMessageTimelineNode: Identifiable {
     enum Content {
         case block(ChatMessageBlock)
         case tool(ChatToolTimelineNode)
@@ -463,7 +357,7 @@ private struct ChatMessageTimelineNode: Identifiable {
     }
 }
 
-private struct ChatToolTimelineNode: Identifiable {
+struct ChatToolTimelineNode: Identifiable {
     let id: UUID
     let toolCallID: String
     var toolBlock: ChatMessageBlock?
@@ -599,44 +493,6 @@ private enum ChatMessageTimelineProjector {
         }
     }
 
-    nonisolated private static func isToolPresentationBlock(_ kind: ChatMessageBlockKind) -> Bool {
-        switch kind {
-        case .tool, .text, .deepThought, .error, .assistantStatusCard, .chatGuideCard:
-            return false
-        case .imageGallery,
-                .fileAttachments,
-                .knowledgeCards,
-                .translatedText,
-                .mapRoute,
-                .events,
-                .healthCards,
-                .pendingMemberToolCards,
-                .toolQuestionCards,
-                .toolMemberSelectionCards,
-                .healthResourceCandidateCards,
-                .toolConsentCards,
-                .locationPermissionCards,
-                .structuredHealthCards,
-                .sleepVisualization,
-                .stepVisualization,
-                .energyVisualization,
-                .nutritionReadVisualization,
-                .weatherVisualization,
-                .weatherConfigCard,
-                .searchSummary,
-                .nutritionCards,
-                .medicalRiskNotice,
-                .workoutVisualization,
-                .captureCard,
-                .html,
-                .smallTaskCard,
-                .taskCards,
-                .healthResourceReference:
-            return true
-        case .medicalDisclaimerCard:
-            return false
-        }
-    }
 }
 
 private struct ChatToolTimelineNodeView: View {
@@ -829,35 +685,23 @@ typealias ChatMessageErrorCard = ChatAssistantStatusCardView
 
 private struct ChatToolTracePresentationModel {
     let title: String
-    let rows: [ChatToolTraceRowModel]
     let isStreaming: Bool
-    let isFinalAnswerPhase: Bool
+    let failed: Bool
     let elapsedSeconds: Double?
+    let toolCallCount: Int
 
-    init(message: ChatMessage, blocks: [ChatMessageBlock], metadata: ChatMessageMetadata) {
-        rows = blocks.map(ChatToolTraceRowModel.init(block:))
+    init(message: ChatMessage, blocks: [ChatMessageBlock]) {
         isStreaming = message.deliveryState == .sending
-        let hasText = message.blocks.contains { block in
-            guard block.kind == .text else { return false }
-            return block.text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
-        }
-        isFinalAnswerPhase = message.deliveryState != .sending || hasText
+        failed = message.deliveryState == .failed || blocks.contains { $0.status == .failed }
+        toolCallCount = blocks.lazy.filter { $0.kind == .tool }.count
         elapsedSeconds = Self.estimatedDuration(from: blocks)
-
-        let hasFailure = rows.contains { $0.status == .failed }
         if isStreaming {
-            title = rows.contains(where: { $0.status == .running }) ? "调用工具中…" : "AI 思考中…"
-        } else if hasFailure || message.deliveryState == .failed {
-            title = "失败"
+            let running = blocks.contains { $0.kind == .tool && ($0.status == .streaming || $0.status == .pending) }
+            let hasAnswer = message.blocks.contains { $0.kind == .text && $0.text?.isEmpty == false }
+            title = L10n.text(running ? "chat.progress.tools" : hasAnswer ? "chat.progress.reply" : "chat.progress.thinking")
         } else {
-            title = "已完成"
+            title = L10n.text(failed ? "chat.progress.failed" : "chat.progress.complete")
         }
-
-        _ = metadata
-    }
-
-    var toolCallCount: Int {
-        rows.filter { $0.kind == .tool }.count
     }
 
     var durationText: String? {
@@ -885,65 +729,10 @@ private struct ChatToolTracePresentationModel {
     }
 }
 
-private struct ChatToolTraceRowModel: Identifiable {
-    enum Kind {
-        case thinking
-        case tool
-    }
-
-    enum Status {
-        case running
-        case completed
-        case failed
-    }
-
-    let id: UUID
-    let kind: Kind
-    let title: String
-    let chip: String?
-    let status: Status
-
-    init(block: ChatMessageBlock) {
-        id = block.id
-        switch block.payload {
-        case .deepThought(let card):
-            kind = .thinking
-            title = "AI 思考"
-            chip = card.reasoningContent?.trimmingCharacters(in: .whitespacesAndNewlines)
-            status = block.status == .streaming ? .running : .completed
-        case .tool(let tool):
-            kind = .tool
-            title = ChatToolRuntimeAttachmentBuilder.localizedDisplayName(for: tool.name)
-            if let meta = ChatToolRuntimeAttachmentBuilder.makeOperationalMeta(
-                toolName: tool.name,
-                toolContent: tool.content
-            ) {
-                chip = meta.description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : meta.description
-            } else {
-                chip = tool.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : tool.content
-            }
-            switch block.status {
-            case .pending, .streaming:
-                status = .running
-            case .failed:
-                status = .failed
-            default:
-                status = .completed
-            }
-        default:
-            kind = .tool
-            title = "工具调用"
-            chip = block.text
-            status = block.status == .failed ? .failed : .completed
-        }
-    }
-}
-
 private struct ChatToolTraceDisclosureView<Content: View>: View {
     let payload: ChatToolTracePresentationModel
     let displayMode: ChatToolTraceDisplayMode
     let collapseToolsWhileStreaming: Bool
-    let onHeightChangingUpdate: (@escaping () -> Void) -> Void
     let content: () -> Content
     @State private var userPinnedExpansion: Bool?
     @State private var automaticExpansion: Bool
@@ -952,13 +741,11 @@ private struct ChatToolTraceDisclosureView<Content: View>: View {
         payload: ChatToolTracePresentationModel,
         displayMode: ChatToolTraceDisplayMode,
         collapseToolsWhileStreaming: Bool,
-        onHeightChangingUpdate: @escaping (@escaping () -> Void) -> Void,
         @ViewBuilder content: @escaping () -> Content
     ) {
         self.payload = payload
         self.displayMode = displayMode
         self.collapseToolsWhileStreaming = collapseToolsWhileStreaming
-        self.onHeightChangingUpdate = onHeightChangingUpdate
         self.content = content
         _automaticExpansion = State(
             initialValue: Self.defaultExpansion(
@@ -992,10 +779,7 @@ private struct ChatToolTraceDisclosureView<Content: View>: View {
         case .collapsedAlways:
             return false
         case .collapsedAfterCompletion:
-            if payload.isStreaming && collapseToolsWhileStreaming == false {
-                return true
-            }
-            return !payload.isFinalAnswerPhase
+            return payload.isStreaming && !collapseToolsWhileStreaming
         }
     }
 
@@ -1022,24 +806,20 @@ private struct ChatToolTraceDisclosureView<Content: View>: View {
         .accessibilityElement(children: .contain)
         .onChange(of: desiredAutomaticExpansion) { _, newValue in
             guard userPinnedExpansion == nil, automaticExpansion != newValue else { return }
-            onHeightChangingUpdate {
-                withAnimation(.easeOut(duration: 0.25)) {
-                    automaticExpansion = newValue
-                }
+            withAnimation(.easeOut(duration: 0.25)) {
+                automaticExpansion = newValue
             }
         }
     }
 
     private var header: some View {
         Button {
-            onHeightChangingUpdate {
-                withAnimation(.easeOut(duration: 0.25)) {
-                    userPinnedExpansion = !effectiveExpanded
-                }
+            withAnimation(.easeOut(duration: 0.25)) {
+                userPinnedExpansion = !effectiveExpanded
             }
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: payload.isStreaming ? "sparkles" : "checkmark.circle")
+                Image(systemName: payload.isStreaming ? "sparkles" : payload.failed ? "exclamationmark.circle" : "checkmark.circle")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Color.accentColor.opacity(0.85))
 
@@ -1055,7 +835,7 @@ private struct ChatToolTraceDisclosureView<Content: View>: View {
                 }
 
                 if payload.toolCallCount > 0 {
-                    Text("· \(payload.toolCallCount) 次调用")
+                    Text("· " + L10n.format("chat.progress.count", payload.toolCallCount))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.secondary.opacity(0.6))
                 }

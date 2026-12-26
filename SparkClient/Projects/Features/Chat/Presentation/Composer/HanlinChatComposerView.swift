@@ -66,7 +66,7 @@ struct HanlinChatComposerView: View {
         VStack(spacing: 4) {
             ChatComposerContextTaskBar(
                 boundMemberID: boundMemberID,
-                isSending: stateStore.isSending,
+                isSending: stateStore.isGenerating(in: threadID),
                 smallTasks: smallTasks,
                 healthResourceRefs: composerDraft.pendingHealthResourceRefs,
                 onAskReport: onPresentAskReportPicker,
@@ -120,7 +120,7 @@ struct HanlinChatComposerView: View {
                 HanlinAttachmentSourceSelector(
                     showsMediaSources: showsMediaAttachmentSources,
                     attachmentCount: composerDraft.attachments.count,
-                    isSending: stateStore.isSending,
+                    isSending: stateStore.isGenerating(in: threadID),
                     isVisible: attachmentMenuOpen,
                     showCameraPicker: composerDraft.isShowingCamera,
                     showImagePicker: composerDraft.isShowingPhotoPicker,

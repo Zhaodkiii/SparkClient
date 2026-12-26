@@ -1,31 +1,14 @@
 import SwiftUI
 
-private struct ChatSwiftUIConversationInput: Equatable {
-    let threadID: UUID
-    let visibleMessages: [ChatMessage]
-    let hasMoreMessages: Bool
-    let isLoadingMoreMessages: Bool
-    let lockBottomViewport: Bool
-    let scrollToBottomRequestGeneration: UInt64
-}
-
 private struct ChatSwiftUIScrollEvent: Equatable {
     let generation: UInt64
     let scrollRequestGeneration: UInt64
     let layoutGeneration: UInt64
 }
 
-private struct ChatSwiftUIContentHeightPreferenceKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = nextValue()
-    }
-}
-
 struct ChatSwiftUIConversationView: View {
     let threadID: UUID
-    @ObservedObject var stateStore: ChatStateStore
+    let stateStore: ChatStateStore
     @ObservedObject var detailViewModel: ChatDetailViewModel
     @ObservedObject var aiSettingsViewModel: AISettingsViewModel
     let knowledgeDependencies: KnowledgeFeatureDependencies
@@ -38,88 +21,38 @@ struct ChatSwiftUIConversationView: View {
     let logger: Logger
     let actionStateHandle: ChatMessageActionStateHandle
     let conversationAppearance: ChatConversationAppearancePreferences
-    let uiPreferences: ChatConversationUIPreferences
-    let visibleMessages: [ChatMessage]
-    let hasMoreMessages: Bool
-    let isLoadingMoreMessages: Bool
-    let lockBottomViewport: Bool
-    let scrollToBottomRequestGeneration: UInt64
+    @ObservedObject var timeline: ChatTimelineStore
+    let activeRunID: UUID?
+    private var window: ChatMessageWindow { timeline[threadID] }
+    private var visibleMessages: [ChatMessage] {
+        let rows = window.rows
+        guard let replacing = stateStore.runs[threadID]?.replacingFailureID else { return rows }
+        return rows.filter { $0.clientMessageID != replacing }
+    }
+    private var hasMoreMessages: Bool { window.hasEarlier }
+    private var isLoadingMoreMessages: Bool { window.loading }
+    private var scrollToBottomRequestGeneration: UInt64 { window.scrollRequest }
     /// 引导卡片滑块 → 健康首页 destination（CHAT-000025）；nil 时滑块降级为纯展示。
     var guideHomeDestinationBuilder: ChatGuideHomeDestinationBuilder? = nil
 
-    @StateObject private var refreshCoordinator: ConversationMessageListRefreshCoordinator
-    @StateObject private var streamBuffer = ChatSwiftUIStreamEventBuffer()
-    @StateObject private var frameScheduler = ChatSwiftUIFrameScheduler()
+    @State private var forwardAnchor: UUID?
+    @State private var pageAnchor: UUID?
+    @State private var nearBottom = true
     @StateObject private var scrollPolicy = ChatSwiftUIScrollAnchorPolicy()
     @State private var layoutGeneration: UInt64 = 0
-    @State private var measuredContentHeight: CGFloat = 0
     /// 当前 SwiftUI 列表已经完成首次初始化的 thread。
     /// SwiftUI 的 `onAppear` 不只代表首次进入会话（子页面 pop 返回也会触发），
     /// 用它区分「首次打开/切换会话」与「同 thread 导航返回」，后者不得重置滚动策略。
     @State private var initializedThreadID: UUID?
 
-    init(
-        threadID: UUID,
-        stateStore: ChatStateStore,
-        detailViewModel: ChatDetailViewModel,
-        aiSettingsViewModel: AISettingsViewModel,
-        knowledgeDependencies: KnowledgeFeatureDependencies,
-        knowledgeViewModel: KnowledgeLibraryViewModel,
-        uiStateStore: ChatMessageUIStateStore,
-        speechHelper: ChatSpeechHelper,
-        memberContextStore: MemberContextStore,
-        navigationCoordinator: ChatMessageNavigationCoordinator,
-        taskManager: TaskManager,
-        logger: Logger,
-        actionStateHandle: ChatMessageActionStateHandle,
-        conversationAppearance: ChatConversationAppearancePreferences,
-        uiPreferences: ChatConversationUIPreferences,
-        visibleMessages: [ChatMessage],
-        hasMoreMessages: Bool,
-        isLoadingMoreMessages: Bool,
-        lockBottomViewport: Bool,
-        scrollToBottomRequestGeneration: UInt64,
-        guideHomeDestinationBuilder: ChatGuideHomeDestinationBuilder? = nil
-    ) {
-        self.threadID = threadID
-        self.stateStore = stateStore
-        self.detailViewModel = detailViewModel
-        self.aiSettingsViewModel = aiSettingsViewModel
-        self.knowledgeDependencies = knowledgeDependencies
-        self.knowledgeViewModel = knowledgeViewModel
-        self.uiStateStore = uiStateStore
-        self.speechHelper = speechHelper
-        self.memberContextStore = memberContextStore
-        self.navigationCoordinator = navigationCoordinator
-        self.taskManager = taskManager
-        self.logger = logger
-        self.actionStateHandle = actionStateHandle
-        self.conversationAppearance = conversationAppearance
-        self.uiPreferences = uiPreferences
-        self.visibleMessages = visibleMessages
-        self.hasMoreMessages = hasMoreMessages
-        self.isLoadingMoreMessages = isLoadingMoreMessages
-        self.lockBottomViewport = lockBottomViewport
-        self.scrollToBottomRequestGeneration = scrollToBottomRequestGeneration
-        self.guideHomeDestinationBuilder = guideHomeDestinationBuilder
-        _refreshCoordinator = StateObject(
-            wrappedValue: ConversationMessageListRefreshCoordinator(
-                threadID: threadID,
-                detailViewModel: detailViewModel
-            )
-        )
-    }
-
     var body: some View {
-        let input = ChatSwiftUIConversationInput(
-            threadID: threadID,
-            visibleMessages: visibleMessages,
-            hasMoreMessages: hasMoreMessages,
-            isLoadingMoreMessages: isLoadingMoreMessages,
-            lockBottomViewport: lockBottomViewport,
-            scrollToBottomRequestGeneration: scrollToBottomRequestGeneration
+        let lastID = window.hasLater ? nil : visibleMessages.last?.clientMessageID
+        let lastReplyID = window.hasLater ? nil : visibleMessages.last(where: { $0.role == .assistant })?.clientMessageID
+        let frame = ChatSwiftUIConversationFrame(
+            hasMessages: !visibleMessages.isEmpty,
+            scrollToBottomRequestGeneration: scrollToBottomRequestGeneration,
+            generation: window.revision
         )
-        let frame = frameScheduler.frame
         let scrollEvent = ChatSwiftUIScrollEvent(
             generation: frame.generation,
             scrollRequestGeneration: frame.scrollToBottomRequestGeneration,
@@ -128,16 +61,18 @@ struct ChatSwiftUIConversationView: View {
 
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(spacing: rowSpacing, pinnedViews: []) {
-                    if frame.hasMoreMessages {
+                messageStack {
+                    if hasMoreMessages {
                         loadMoreRow
                     }
 
-                    ForEach(frame.rows) { row in
-                        ChatSwiftUIConversationMessageRow(
+                    ForEach(visibleMessages, id: \.clientMessageID) { row in
+                        ChatConversationMessageRow(
                             threadID: threadID,
-                            row: row,
-                            frame: frame,
+                            baseMessage: row,
+                            live: stateStore.liveRow(for: row),
+                            isLast: lastID == row.clientMessageID,
+                            isLastReply: lastReplyID == row.clientMessageID,
                             stateStore: stateStore,
                             detailViewModel: detailViewModel,
                             aiSettingsViewModel: aiSettingsViewModel,
@@ -151,71 +86,149 @@ struct ChatSwiftUIConversationView: View {
                             conversationAppearance: conversationAppearance,
                             taskManager: taskManager,
                             logger: logger,
-                            guideHomeDestinationBuilder: guideHomeDestinationBuilder,
-                            onHeightChangingUpdate: { update in
-                                update()
-                            }
+                            guideHomeDestinationBuilder: guideHomeDestinationBuilder
                         )
-                        .id(row.id)
+                        .transaction { if row.deliveryState == .sending { $0.animation = nil } }
+                        .id(row.clientMessageID)
                     }
 
+                    if let activeRunID, !window.hasLater,
+                       !visibleMessages.contains(where: { $0.clientMessageID == activeRunID }) {
+                        ChatReplyProgress()
+                            .padding(.horizontal, 20)
+                    }
+                    if window.hasLater {
+                        Button(L10n.text("chat.timeline.load_newer")) {
+                            Task { await loadNextPage() }
+                        }
+                        .disabled(window.loading)
+                        .padding(.vertical, 12)
+                    }
                     Color.clear
                         .frame(height: 1)
                         .id(ChatSwiftUIConversationLayoutConstants.bottomAnchorID)
+                        .onAppear {
+                            if #unavailable(iOS 18) {
+                                nearBottom = true
+                                if !window.hasLater { scrollPolicy.resumeFollowing() }
+                            }
+                        }
+                        .onDisappear { if #unavailable(iOS 18) { nearBottom = false } }
                 }
                 .padding(.vertical, verticalContentPadding)
-                .background {
-                    GeometryReader { geometry in
-                        Color.clear.preference(
-                            key: ChatSwiftUIContentHeightPreferenceKey.self,
-                            value: geometry.size.height
-                        )
-                    }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded() } action: { _ in
+                    guard !window.hasLater, !scrollPolicy.hasUserInteractedSinceOpen else { return }
+                    layoutGeneration &+= 1
                 }
             }
             .scrollIndicators(.hidden)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { _ in
+                // Keyboard and composer changes resize the viewport even when row heights stay fixed.
+                guard !window.hasLater, !scrollPolicy.hasUserInteractedSinceOpen else { return }
+                layoutGeneration &+= 1
+            }
+            .onChange(of: activeRunID) { layoutGeneration &+= 1 }
             .refreshable {
-                await refreshCoordinator.refreshMessageList()
-                apply(input: input, reset: false)
+                if hasMoreMessages {
+                    await loadPreviousPage()
+                } else {
+                    await detailViewModel.timeline.refresh(threadID)
+                }
             }
             .simultaneousGesture(
                 DragGesture(minimumDistance: 8)
                     .onChanged { _ in scrollPolicy.markUserInteraction() }
+                    .onEnded { _ in
+                        if nearBottom && !window.hasLater { scrollPolicy.resumeFollowing() }
+                    }
             )
+            .observeChatBottom { close in
+                nearBottom = close
+                if close && !window.hasLater { scrollPolicy.resumeFollowing() }
+            }
+            .onChatEdgeReached { direction in
+                guard scrollPolicy.hasUserInteractedSinceOpen, !window.loading else { return }
+                switch direction {
+                case .earlier where window.hasEarlier:
+                    Task { await loadPreviousPage() }
+                case .later where window.hasLater:
+                    Task { await loadNextPage() }
+                default:
+                    break
+                }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if window.hasLater || (scrollPolicy.hasUserInteractedSinceOpen && !nearBottom) {
+                    Button {
+                        if window.hasLater {
+                            Task { await detailViewModel.timeline.jumpToLatest(threadID) }
+                        } else {
+                            scrollPolicy.resumeFollowing()
+                            proxy.scrollTo(ChatSwiftUIConversationLayoutConstants.bottomAnchorID, anchor: .bottom)
+                        }
+                    } label: {
+                        Image(systemName: "arrow.down")
+                            .font(.body.weight(.semibold))
+                            .frame(width: 44, height: 44)
+                            .background(.regularMaterial, in: Circle())
+                            .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
+                    }
+                    .accessibilityLabel(Text(L10n.text("chat.timeline.latest")))
+                    .padding(12)
+                }
+            }
+            .onChange(of: scrollPolicy.hasUserInteractedSinceOpen) { _, reviewing in
+                timeline.setReviewing(threadID, reviewing)
+            }
             .onAppear {
-                // 导航返回（同 thread pop 回来）不等于首次打开会话：
-                // 只有尚未为当前 thread 完成初始化时才重置，避免返回后
-                // 把历史 scrollToBottomRequestGeneration 当作新请求再次触底。
-                let isThreadInitialAppearance = initializedThreadID != threadID
-                apply(input: input, reset: isThreadInitialAppearance, openReason: .firstOpen)
-                if isThreadInitialAppearance {
+                if initializedThreadID != threadID {
+                    scrollPolicy.reset(to: frame, layoutGeneration: layoutGeneration, reason: .firstOpen)
                     initializedThreadID = threadID
                 }
             }
-            .onChange(of: input) { _, newValue in
-                apply(input: newValue, reset: false)
+            .onChange(of: window.revision) {
+                if let anchor = forwardAnchor, visibleMessages.last?.clientMessageID != anchor {
+                    forwardAnchor = nil
+                    if visibleMessages.contains(where: { $0.clientMessageID == anchor }) {
+                        proxy.scrollTo(anchor, anchor: .bottom)
+                    }
+                }
+                if let anchor = pageAnchor, visibleMessages.first?.clientMessageID != anchor {
+                    pageAnchor = nil
+                    if visibleMessages.contains(where: { $0.clientMessageID == anchor }) {
+                        proxy.scrollTo(anchor, anchor: .top)
+                    }
+                }
             }
             .onChange(of: threadID) { _, newThreadID in
-                // 会话切换需要完整重置；这是 thread 边界而非导航返回，仍允许初始触底。
-                apply(input: input, reset: true, openReason: .threadChanged)
+                pageAnchor = nil
+                forwardAnchor = nil
+                scrollPolicy.reset(to: frame, layoutGeneration: layoutGeneration, reason: .threadChanged)
                 initializedThreadID = newThreadID
-            }
-            .onPreferenceChange(ChatSwiftUIContentHeightPreferenceKey.self) { height in
-                guard abs(height - measuredContentHeight) > 0.5 else { return }
-                measuredContentHeight = height
                 layoutGeneration &+= 1
             }
             .task(id: scrollEvent) {
                 await scrollIfNeeded(
                     proxy: proxy,
-                    frame: frameScheduler.frame,
-                    layoutGeneration: scrollEvent.layoutGeneration,
-                    animated: false
+                    frame: frame,
+                    layoutGeneration: scrollEvent.layoutGeneration
                 )
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .chatScrollDismissesKeyboardInteractively()
+    }
+
+    // New conversations can consist of one guide taller than the keyboard-reduced
+    // viewport. Measure short stacks exactly instead of re-estimating that row
+    // while the composer collapses. Long histories still virtualize their rows.
+    @ViewBuilder
+    private func messageStack<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        if visibleMessages.count <= 6 && !window.hasEarlier && !window.hasLater {
+            VStack(spacing: rowSpacing, content: content)
+        } else {
+            LazyVStack(spacing: rowSpacing, content: content)
+        }
     }
 
     private var rowSpacing: CGFloat {
@@ -231,12 +244,26 @@ struct ChatSwiftUIConversationView: View {
         conversationAppearance.cardStyle == .bodyFocused ? 10 : 12
     }
 
+    private func loadNextPage() async {
+        guard !window.loading, window.hasLater else { return }
+        scrollPolicy.markUserInteraction()
+        forwardAnchor = visibleMessages.last?.clientMessageID
+        await detailViewModel.timeline.page(threadID, direction: .later)
+    }
+
+    private func loadPreviousPage() async {
+        guard !isLoadingMoreMessages else { return }
+        scrollPolicy.markUserInteraction()
+        pageAnchor = visibleMessages.first?.clientMessageID
+        await detailViewModel.timeline.page(threadID, direction: .earlier)
+    }
+
     @ViewBuilder
     private var loadMoreRow: some View {
         if isLoadingMoreMessages {
             HStack(spacing: 10) {
                 ProgressView()
-                Text("正在加载更早消息")
+                Text(L10n.text("chat.timeline.loading_older"))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -244,9 +271,9 @@ struct ChatSwiftUIConversationView: View {
             .padding(.vertical, 12)
         } else {
             Button {
-                Task { await detailViewModel.loadMoreMessages(for: threadID) }
+                Task { await loadPreviousPage() }
             } label: {
-                Text("加载更早消息")
+                Text(L10n.text("chat.timeline.load_older"))
                     .font(.footnote.weight(.medium))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
@@ -255,119 +282,53 @@ struct ChatSwiftUIConversationView: View {
         }
     }
 
-    private func apply(
-        input: ChatSwiftUIConversationInput,
-        reset: Bool,
-        openReason: ChatSwiftUIScrollOpenReason = .firstOpen
-    ) {
-        if reset {
-            streamBuffer.reset()
-            frameScheduler.reset()
-        }
-
-        let streamingStates = streamBuffer.ingest(messages: input.visibleMessages)
-        let nextFrame = ChatSwiftUIConversationFrameBuilder.make(
-            threadID: input.threadID,
-            visibleMessages: input.visibleMessages,
-            hasMoreMessages: input.hasMoreMessages,
-            isLoadingMoreMessages: input.isLoadingMoreMessages,
-            lockBottomViewport: input.lockBottomViewport,
-            scrollToBottomRequestGeneration: input.scrollToBottomRequestGeneration,
-            streamingStates: streamingStates
-        )
-        if reset {
-            // 滚动策略必须以即将提交的 frame 为基线重置，否则历史
-            // scrollToBottomRequestGeneration / 内容版本会被当作新变化重复消费。
-            scrollPolicy.reset(
-                to: nextFrame,
-                layoutGeneration: layoutGeneration,
-                reason: openReason
-            )
-        }
-        let priority = reset
-            ? ChatSwiftUIFramePriority.immediate
-            : ChatSwiftUIConversationFrameBuilder.priority(
-                previous: frameScheduler.frame,
-                next: nextFrame
-            )
-        frameScheduler.submit(nextFrame, priority: priority)
-    }
-
     @MainActor
     private func scrollIfNeeded(
         proxy: ScrollViewProxy,
         frame: ChatSwiftUIConversationFrame,
-        layoutGeneration: UInt64,
-        animated: Bool
+        layoutGeneration: UInt64
     ) async {
-        // The measured content height changes on every frame of a collapsing tool
-        // trace. Since this task is keyed by `layoutGeneration`, it is cancelled
-        // and restarted until the real layout has remained stable for two frames.
-        try? await Task.sleep(for: .milliseconds(32))
-        guard Task.isCancelled == false else { return }
+        await Task.yield()
+        guard !Task.isCancelled, !window.hasLater else { return }
         guard scrollPolicy.shouldScrollToBottom(
             frame: frame,
-            behavior: uiPreferences.swiftUIRefreshBehavior,
             layoutGeneration: layoutGeneration
         ) else { return }
 
-        let action = {
-            proxy.scrollTo(ChatSwiftUIConversationLayoutConstants.bottomAnchorID, anchor: .bottom)
-        }
-
-        if animated {
-            withAnimation(.easeOut(duration: 0.18), action)
-        } else {
-            action()
-        }
+        proxy.scrollTo(ChatSwiftUIConversationLayoutConstants.bottomAnchorID, anchor: .bottom)
     }
 }
 
-private struct ChatSwiftUIConversationMessageRow: View {
-    let threadID: UUID
-    let row: ChatSwiftUIMessageRowModel
-    let frame: ChatSwiftUIConversationFrame
-    @ObservedObject var stateStore: ChatStateStore
-    @ObservedObject var detailViewModel: ChatDetailViewModel
-    @ObservedObject var aiSettingsViewModel: AISettingsViewModel
-    let knowledgeDependencies: KnowledgeFeatureDependencies
-    @ObservedObject var knowledgeViewModel: KnowledgeLibraryViewModel
-    @ObservedObject var uiStateStore: ChatMessageUIStateStore
-    @ObservedObject var speechHelper: ChatSpeechHelper
-    @ObservedObject var memberContextStore: MemberContextStore
-    @ObservedObject var navigationCoordinator: ChatMessageNavigationCoordinator
-    let actionState: ChatMessageActionState
-    let conversationAppearance: ChatConversationAppearancePreferences
-    let taskManager: TaskManager
-    let logger: Logger
-    var guideHomeDestinationBuilder: ChatGuideHomeDestinationBuilder? = nil
-    let onHeightChangingUpdate: (@escaping () -> Void) -> Void
-
-    var body: some View {
-        ChatConversationMessageRow(
-            threadID: threadID,
-            message: row.message,
-            visibleMessages: frame.visibleMessages,
-            stateStore: stateStore,
-            detailViewModel: detailViewModel,
-            aiSettingsViewModel: aiSettingsViewModel,
-            knowledgeDependencies: knowledgeDependencies,
-            knowledgeViewModel: knowledgeViewModel,
-            uiStateStore: uiStateStore,
-            speechHelper: speechHelper,
-            memberContextStore: memberContextStore,
-            navigationCoordinator: navigationCoordinator,
-            actionState: actionState,
-            conversationAppearance: conversationAppearance,
-            taskManager: taskManager,
-            logger: logger,
-            guideHomeDestinationBuilder: guideHomeDestinationBuilder,
-            onHeightChangingUpdate: onHeightChangingUpdate
-        )
-        .transaction { transaction in
-            if row.streamingState.isStreaming {
-                transaction.animation = nil
+private extension View {
+    /// Page only after a user gesture settles, never during an animated jump or layout pass.
+    @ViewBuilder
+    func onChatEdgeReached(_ action: @escaping (ChatMessageWindow.Direction) -> Void) -> some View {
+        if #available(iOS 18, *) {
+            onScrollPhaseChange { previous, next, context in
+                guard next == .idle, previous == .interacting || previous == .decelerating else { return }
+                let geometry = context.geometry
+                guard geometry.contentSize.height > geometry.visibleRect.height else { return }
+                if geometry.visibleRect.minY <= 4 {
+                    action(.earlier)
+                } else if geometry.contentSize.height - geometry.visibleRect.maxY <= 4 {
+                    action(.later)
+                }
             }
+        } else {
+            self
+        }
+    }
+
+    @ViewBuilder
+    func observeChatBottom(_ changed: @escaping (Bool) -> Void) -> some View {
+        if #available(iOS 18, *) {
+            onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentSize.height - geometry.visibleRect.maxY < 40
+            } action: { _, near in
+                changed(near)
+            }
+        } else {
+            self
         }
     }
 }

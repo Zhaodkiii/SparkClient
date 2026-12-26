@@ -21,22 +21,37 @@ enum TaskDisplayMapping {
     }
 
     static func exerciseType(_ rawValue: String) -> String {
-        switch rawValue {
-        case "walking":
+        switch rawValue.lowercased() {
+        case "walk", "walking":
             return NSLocalizedString("task.exercise_type.walking", comment: "步行")
-        case "running":
+        case "run", "running":
             return NSLocalizedString("task.exercise_type.running", comment: "跑步")
-        case "cycling":
+        case "cycle", "cycling":
             return NSLocalizedString("task.exercise_type.cycling", comment: "骑行")
-        case "stretching":
+        case "stretch", "stretching":
             return NSLocalizedString("task.exercise_type.stretching", comment: "拉伸")
         default:
             return fallbackDisplayName(rawValue)
         }
     }
 
+    // Localize only the compact action + duration form, preserving free-form titles.
+    static func previewTitle(_ title: String, type: HealthTask.TaskType) -> String {
+        guard type == .exercise else { return title }
+        let parts = title.lowercased().split(whereSeparator: { $0.isWhitespace })
+        guard let action = parts.first,
+              ["walk", "walking", "run", "running", "cycle", "cycling", "stretch", "stretching"].contains(action)
+        else { return title }
+        if parts.count == 1 { return exerciseType(String(action)) }
+        guard parts.count == 3, let minutes = Int32(parts[1]), minutes > 0,
+              ["minutes", "minute", "mins", "min"].contains(parts[2]) else { return title }
+        let duration = String(format: NSLocalizedString("task.field.duration_minutes", value: "%d min", comment: ""), minutes)
+        return exerciseType(String(action)) + " " + duration
+    }
+
     static func intensity(_ rawValue: String) -> String {
         switch rawValue {
+        case "unspecified": return L10n.text("task.field.unspecified")
         case "low":
             return NSLocalizedString("task.exercise.intensity.low", comment: "低强度")
         case "medium":
@@ -50,6 +65,7 @@ enum TaskDisplayMapping {
 
     static func mealType(_ rawValue: String) -> String {
         switch rawValue {
+        case "unspecified": return L10n.text("task.field.unspecified")
         case "breakfast":
             return NSLocalizedString("task.diet.meal.breakfast", comment: "早餐")
         case "lunch":

@@ -52,7 +52,7 @@ struct AppCoordinatorView: View {
             sessionContent
             if networkMonitor.hasEvaluatedPath == false {
                 AppLaunchScreenView()
-            } else if networkMonitor.isSatisfied == false {
+            } else if !networkMonitor.isSatisfied && lifecycle.preparedAccountID == nil {
                 NetworkGateView(monitor: networkMonitor)
                     .transition(.opacity)
             }
@@ -60,6 +60,10 @@ struct AppCoordinatorView: View {
         .animation(.easeInOut, value: lifecycle.sessionState)
         .animation(.easeInOut, value: networkMonitor.hasEvaluatedPath)
         .animation(.easeInOut, value: networkMonitor.isSatisfied)
+        .onChange(of: networkMonitor.isSatisfied) { wasOnline, online in
+            guard !wasOnline, online, lifecycle.preparedAccountID != nil else { return }
+            Task { await lifecycle.networkRecovered() }
+        }
         .modifier(VersionUpdateOverlay(coordinator: versionUpdateCoordinator))
         .onAppear {
             networkMonitor.start()

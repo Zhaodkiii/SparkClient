@@ -1,0 +1,459 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<model type="com.apple.IDECoreDataModeler.DataModel" documentVersion="1.0" lastSavedToolsVersion="24512" systemVersion="25D2128" minimumToolsVersion="Automatic" sourceLanguage="Swift" userDefinedModelVersionIdentifier="">
+    <entity name="AIModelEntity" representedClassName="AIModelEntity" syncable="YES" codeGenerationType="class">
+        <attribute name="aiToolScenariosData" optional="YES" attributeType="Binary"/>
+        <attribute name="baseModelName" optional="YES" attributeType="String"/>
+        <attribute name="briefDescription" attributeType="String" defaultValueString=""/>
+        <attribute name="characterDesign" attributeType="String" defaultValueString=""/>
+        <attribute name="company" attributeType="String" defaultValueString=""/>
+        <attribute name="displayName" attributeType="String" defaultValueString=""/>
+        <attribute name="icon" attributeType="String" defaultValueString=""/>
+        <attribute name="id" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="identity" attributeType="String" defaultValueString="model"/>
+        <attribute name="isEnabled" attributeType="Boolean" defaultValueString="YES" usesScalarValueType="YES"/>
+        <attribute name="localFilename" optional="YES" attributeType="String"/>
+        <attribute name="name" attributeType="String" defaultValueString=""/>
+        <attribute name="ownerAccountID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="position" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="price" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="providerID" attributeType="String" defaultValueString=""/>
+        <attribute name="relatedTaskCodesData" optional="YES" attributeType="Binary"/>
+        <attribute name="source" attributeType="String" defaultValueString="system"/>
+        <attribute name="supportReasoningChange" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="supportsImageGen" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="supportsMultimodal" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="supportsReasoning" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="supportsSearch" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="supportsTextGen" attributeType="Boolean" defaultValueString="YES" usesScalarValueType="YES"/>
+        <attribute name="supportsToolUse" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="supportsVoiceGen" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="systemProvision" attributeType="String" defaultValueString=""/>
+        <attribute name="timestamp" attributeType="Date" usesScalarValueType="NO"/>
+    </entity>
+    <entity name="AIProviderEntity" representedClassName="AIProviderEntity" syncable="YES" codeGenerationType="class">
+        <attribute name="company" attributeType="String" defaultValueString=""/>
+        <attribute name="from" attributeType="String" defaultValueString="system"/>
+        <attribute name="help" attributeType="String" defaultValueString=""/>
+        <attribute name="id" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="isEnabled" attributeType="Boolean" defaultValueString="YES" usesScalarValueType="YES"/>
+        <attribute name="key" attributeType="String" defaultValueString=""/>
+        <attribute name="name" attributeType="String" defaultValueString=""/>
+        <attribute name="ownerAccountID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="privacyPolicyAccepted" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="privacyPolicyAcceptedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="privacyPolicyURL" attributeType="String" defaultValueString=""/>
+        <attribute name="providerID" attributeType="String" defaultValueString=""/>
+        <attribute name="requestURL" attributeType="String" defaultValueString=""/>
+        <attribute name="source" attributeType="String" defaultValueString="system"/>
+        <attribute name="timestamp" attributeType="Date" usesScalarValueType="NO"/>
+    </entity>
+    <entity name="AISearchProviderEntity" representedClassName="AISearchProviderEntity" syncable="YES" codeGenerationType="class">
+        <attribute name="authType" attributeType="String" defaultValueString="bearer"/>
+        <attribute name="company" attributeType="String" defaultValueString=""/>
+        <attribute name="enabledScopesData" optional="YES" attributeType="Binary"/>
+        <attribute name="help" attributeType="String" defaultValueString=""/>
+        <attribute name="id" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="isUsing" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="key" attributeType="String" defaultValueString=""/>
+        <attribute name="name" attributeType="String" defaultValueString=""/>
+        <attribute name="ownerAccountID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="priority" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="requestURL" attributeType="String" defaultValueString=""/>
+        <attribute name="revision" attributeType="Integer 32" defaultValueString="1" usesScalarValueType="YES"/>
+        <attribute name="searchClass" attributeType="String" defaultValueString="web"/>
+        <attribute name="source" attributeType="String" defaultValueString="system"/>
+        <attribute name="timestamp" attributeType="Date" usesScalarValueType="NO"/>
+    </entity>
+    <entity name="AIScenarioBundleCacheEntity" representedClassName="AIScenarioBundleCacheEntity" syncable="YES" codeGenerationType="class">
+        <attribute name="ownerAccountID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="payloadData" optional="YES" attributeType="Binary"/>
+        <attribute name="updatedAt" attributeType="Date" usesScalarValueType="NO"/>
+    </entity>
+    <entity name="AIScenarioModelBindingEntity" representedClassName="AIScenarioModelBindingEntity" syncable="YES" codeGenerationType="class">
+        <attribute name="aiToolScenariosData" optional="YES" attributeType="Binary"/>
+        <attribute name="briefDescription" attributeType="String" defaultValueString=""/>
+        <attribute name="createdAt" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="id" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="identity" attributeType="String" defaultValueString="model"/>
+        <attribute name="isActive" attributeType="Boolean" defaultValueString="YES" usesScalarValueType="YES"/>
+        <attribute name="isDefault" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="maxTokens" attributeType="Integer 32" usesScalarValueType="YES"/>
+        <attribute name="modelID" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="ownerAccountID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="position" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="relatedTaskCodesData" optional="YES" attributeType="Binary"/>
+        <attribute name="scenario" attributeType="String" defaultValueString="chat"/>
+        <attribute name="systemProvision" attributeType="String" defaultValueString=""/>
+        <attribute name="temperature" attributeType="Double" defaultValueString="0.2" usesScalarValueType="YES"/>
+        <attribute name="updatedAt" attributeType="Date" usesScalarValueType="NO"/>
+    </entity>
+    <entity name="AISettingsSeedStateEntity" representedClassName="AISettingsSeedStateEntity" syncable="YES" codeGenerationType="class">
+        <attribute name="catalogVersion" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="ownerAccountID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="updatedAt" attributeType="Date" usesScalarValueType="NO"/>
+    </entity>
+    <entity name="AISmallTaskEntity" representedClassName="AISmallTaskEntity" syncable="YES" codeGenerationType="class">
+        <attribute name="brief" attributeType="String" defaultValueString=""/>
+        <attribute name="code" attributeType="String" defaultValueString=""/>
+        <attribute name="icon" attributeType="String" defaultValueString=""/>
+        <attribute name="id" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="name" attributeType="String" defaultValueString=""/>
+        <attribute name="ownerAccountID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="prompt" attributeType="String" defaultValueString=""/>
+        <attribute name="source" attributeType="String" defaultValueString="Local"/>
+        <attribute name="timestamp" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="toolListData" optional="YES" attributeType="Binary"/>
+    </entity>
+    <entity name="PromptRepoEntity" representedClassName="PromptRepoEntity" syncable="YES" codeGenerationType="class">
+        <attribute name="content" attributeType="String" defaultValueString=""/>
+        <attribute name="id" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="isSystem" attributeType="Boolean" defaultValueString="YES" usesScalarValueType="YES"/>
+        <attribute name="localizationKey" optional="YES" attributeType="String"/>
+        <attribute name="ownerAccountID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="position" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="timestamp" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="title" attributeType="String" defaultValueString=""/>
+    </entity>
+    <entity name="MemoryRecordEntity" representedClassName="MemoryRecordEntity" syncable="YES" codeGenerationType="class">
+        <attribute name="content" attributeType="String" defaultValueString=""/>
+        <attribute name="createdAt" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="id" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="ownerAccountID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="pinned" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="title" attributeType="String" defaultValueString=""/>
+        <attribute name="updatedAt" attributeType="Date" usesScalarValueType="NO"/>
+    </entity>
+    <entity name="ChatAttachmentDownloadEntity" representedClassName="ChatAttachmentDownloadEntity" syncable="YES" codeGenerationType="class">
+        <attribute name="attachmentID" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="attachmentPayload" optional="YES" attributeType="Binary"/>
+        <attribute name="clientMessageID" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="createdAt" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="dedupeKey" attributeType="String" defaultValueString=""/>
+        <attribute name="id" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="localFileURLString" optional="YES" attributeType="String"/>
+        <attribute name="ownerAccountID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="stateRaw" attributeType="String" defaultValueString="pending"/>
+        <attribute name="threadID" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="updatedAt" attributeType="Date" usesScalarValueType="NO"/>
+    </entity>
+    <entity name="ChatMessageEntity" representedClassName="ChatMessageEntity" syncable="YES" codeGenerationType="class">
+        <attribute name="clientMessageID" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="createdAt" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="deliveryState" attributeType="String" defaultValueString="pending"/>
+        <attribute name="id" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="pendingRemoval" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="isTombstone" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="modelName" optional="YES" attributeType="String"/>
+        <attribute name="ownerAccountID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="role" attributeType="String" defaultValueString="user"/>
+        <attribute name="serverMessageID" optional="YES" attributeType="String"/>
+        <attribute name="syncSequence" optional="YES" attributeType="Integer 64" usesScalarValueType="NO"/>
+        <attribute name="serverUpdatedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="threadID" attributeType="UUID" usesScalarValueType="NO"/>
+        <fetchIndex name="timeline">
+            <fetchIndexElement property="ownerAccountID" type="Binary" order="ascending"/>
+            <fetchIndexElement property="threadID" type="Binary" order="ascending"/>
+            <fetchIndexElement property="isTombstone" type="Binary" order="ascending"/>
+            <fetchIndexElement property="createdAt" type="Binary" order="ascending"/>
+            <fetchIndexElement property="clientMessageID" type="Binary" order="ascending"/>
+        </fetchIndex>
+        <fetchIndex name="visibleRole">
+            <fetchIndexElement property="ownerAccountID" type="Binary" order="ascending"/>
+            <fetchIndexElement property="threadID" type="Binary" order="ascending"/>
+            <fetchIndexElement property="isTombstone" type="Binary" order="ascending"/>
+            <fetchIndexElement property="role" type="Binary" order="ascending"/>
+        </fetchIndex>
+        <fetchIndex name="localMessage">
+            <fetchIndexElement property="ownerAccountID" type="Binary" order="ascending"/>
+            <fetchIndexElement property="clientMessageID" type="Binary" order="ascending"/>
+        </fetchIndex>
+        <fetchIndex name="remoteMessage">
+            <fetchIndexElement property="ownerAccountID" type="Binary" order="ascending"/>
+            <fetchIndexElement property="serverMessageID" type="Binary" order="ascending"/>
+        </fetchIndex>
+        <fetchIndex name="outbox">
+            <fetchIndexElement property="ownerAccountID" type="Binary" order="ascending"/>
+            <fetchIndexElement property="deliveryState" type="Binary" order="ascending"/>
+            <fetchIndexElement property="isTombstone" type="Binary" order="ascending"/>
+            <fetchIndexElement property="createdAt" type="Binary" order="ascending"/>
+        </fetchIndex>
+        <fetchIndex name="unread">
+            <fetchIndexElement property="ownerAccountID" type="Binary" order="ascending"/>
+            <fetchIndexElement property="threadID" type="Binary" order="ascending"/>
+            <fetchIndexElement property="isTombstone" type="Binary" order="ascending"/>
+            <fetchIndexElement property="role" type="Binary" order="ascending"/>
+            <fetchIndexElement property="deliveryState" type="Binary" order="ascending"/>
+        </fetchIndex>
+    </entity>
+    <entity name="ChatMessageBlockEntity" representedClassName="ChatMessageBlockEntity" syncable="YES" codeGenerationType="class">
+        <attribute name="anchorData" optional="YES" attributeType="Binary"/>
+        <attribute name="clientMessageID" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="createdAt" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="id" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="isPendingSync" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="kind" attributeType="String" defaultValueString="text"/>
+        <attribute name="nodeRole" attributeType="String" defaultValueString="timeline"/>
+        <attribute name="orderKey" optional="YES" attributeType="Double" usesScalarValueType="YES"/>
+        <attribute name="ownerAccountID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="parentBlockID" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="parentToolCallID" optional="YES" attributeType="String"/>
+        <attribute name="payloadData" attributeType="Binary"/>
+        <attribute name="revision" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="status" attributeType="String" defaultValueString="ready"/>
+        <attribute name="threadID" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="toolCallID" optional="YES" attributeType="String"/>
+        <attribute name="updatedAt" attributeType="Date" usesScalarValueType="NO"/>
+        <fetchIndex name="messageBlocks">
+            <fetchIndexElement property="ownerAccountID" type="Binary" order="ascending"/>
+            <fetchIndexElement property="clientMessageID" type="Binary" order="ascending"/>
+        </fetchIndex>
+        <fetchIndex name="blockIdentity">
+            <fetchIndexElement property="ownerAccountID" type="Binary" order="ascending"/>
+            <fetchIndexElement property="id" type="Binary" order="ascending"/>
+        </fetchIndex>
+        <fetchIndex name="blockOutbox">
+            <fetchIndexElement property="ownerAccountID" type="Binary" order="ascending"/>
+            <fetchIndexElement property="isPendingSync" type="Binary" order="ascending"/>
+            <fetchIndexElement property="updatedAt" type="Binary" order="ascending"/>
+        </fetchIndex>
+    </entity>
+    <entity name="ChatMessageUsageEventEntity" representedClassName="ChatMessageUsageEventEntity" syncable="YES" codeGenerationType="class">
+        <attribute name="cachedPromptTokens" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="callIndex" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="completionTokens" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="createdAt" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="eventType" attributeType="String" defaultValueString="llmUsageReceived"/>
+        <attribute name="id" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="isEstimated" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="messageID" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="modelName" optional="YES" attributeType="String"/>
+        <attribute name="ownerAccountID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="promptTokens" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="reasoningTokens" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="runID" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="threadID" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="toolCallID" optional="YES" attributeType="String"/>
+        <attribute name="toolName" optional="YES" attributeType="String"/>
+        <attribute name="totalTokens" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+    </entity>
+    <entity name="ChatMessageUsageSummaryEntity" representedClassName="ChatMessageUsageSummaryEntity" syncable="YES" codeGenerationType="class">
+        <attribute name="cachedPromptTokens" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="completionTokens" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="createdAt" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="currencyCode" attributeType="String" defaultValueString="USD"/>
+        <attribute name="estimatedAmount" attributeType="Decimal" defaultValueString="0"/>
+        <attribute name="id" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="isEstimated" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="llmCallCount" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="messageID" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="modelName" optional="YES" attributeType="String"/>
+        <attribute name="ownerAccountID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="priceTier" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="promptTokens" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="reasoningTokens" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="source" attributeType="String" defaultValueString="providerUsage"/>
+        <attribute name="threadID" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="toolCallCount" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="totalTokens" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="updatedAt" attributeType="Date" usesScalarValueType="NO"/>
+        <fetchIndex name="messageUsage">
+            <fetchIndexElement property="ownerAccountID" type="Binary" order="ascending"/>
+            <fetchIndexElement property="messageID" type="Binary" order="ascending"/>
+        </fetchIndex>
+    </entity>
+    <entity name="ChatSyncCursorEntity" representedClassName="ChatSyncCursorEntity" syncable="YES" codeGenerationType="class">
+        <attribute name="key" attributeType="String"/>
+        <attribute name="ownerAccountID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="updatedAt" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="value" attributeType="String"/>
+        <fetchIndex name="cursorKey">
+            <fetchIndexElement property="ownerAccountID" type="Binary" order="ascending"/>
+            <fetchIndexElement property="key" type="Binary" order="ascending"/>
+        </fetchIndex>
+    </entity>
+    <entity name="ChatThreadEntity" representedClassName="ChatThreadEntity" syncable="YES" codeGenerationType="class">
+        <attribute name="createdAt" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="currentModelName" optional="YES" attributeType="String"/>
+        <attribute name="deletedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="id" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="iconColorName" optional="YES" attributeType="String"/>
+        <attribute name="iconName" optional="YES" attributeType="String"/>
+        <attribute name="imageDeliveryModeRaw" optional="YES" attributeType="String"/>
+        <attribute name="isActive" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="isPinned" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="isSoftDeleted" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="maxMessages" attributeType="Integer 32" defaultValueString="20" usesScalarValueType="YES"/>
+        <attribute name="maxTokens" optional="YES" attributeType="Integer 32"/>
+        <attribute name="memberID" optional="YES" attributeType="Integer 64" usesScalarValueType="YES"/>
+        <attribute name="ownerAccountID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="pinnedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="rolePrompt" attributeType="String" defaultValueString=""/>
+        <attribute name="scenario" attributeType="String" defaultValueString="chat"/>
+        <attribute name="syncSequence" optional="YES" attributeType="Integer 64" usesScalarValueType="NO"/>
+        <attribute name="serverUpdatedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="temperature" optional="YES" attributeType="Double"/>
+        <attribute name="title" attributeType="String" defaultValueString=""/>
+        <attribute name="topP" attributeType="Double" defaultValueString="1.0" usesScalarValueType="YES"/>
+        <attribute name="updatedAt" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="clearedThrough" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="latestClientID" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="containsUserMessage" optional="YES" attributeType="Boolean" usesScalarValueType="NO"/>
+        <attribute name="metadataModifiedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <fetchIndex name="threadIdentity">
+            <fetchIndexElement property="ownerAccountID" type="Binary" order="ascending"/>
+            <fetchIndexElement property="id" type="Binary" order="ascending"/>
+        </fetchIndex>
+        <fetchIndex name="threadActivity">
+            <fetchIndexElement property="ownerAccountID" type="Binary" order="ascending"/>
+            <fetchIndexElement property="isSoftDeleted" type="Binary" order="ascending"/>
+            <fetchIndexElement property="updatedAt" type="Binary" order="ascending"/>
+        </fetchIndex>
+    </entity>
+    <entity name="ExaminationReportEntity" representedClassName="ExaminationReportEntity" syncable="YES" codeGenerationType="class">
+        <attribute name="category" attributeType="String" defaultValueString=""/>
+        <attribute name="departmentName" attributeType="String" defaultValueString=""/>
+        <attribute name="doctorName" attributeType="String" defaultValueString=""/>
+        <attribute name="extra" optional="YES" attributeType="Transformable"/>
+        <attribute name="findings" optional="YES" attributeType="String"/>
+        <attribute name="id" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="impression" optional="YES" attributeType="String"/>
+        <attribute name="itemName" attributeType="String" defaultValueString=""/>
+        <attribute name="medicalRecordID" optional="YES" attributeType="Integer 64" usesScalarValueType="YES"/>
+        <attribute name="memberID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="organizationName" attributeType="String" defaultValueString=""/>
+        <attribute name="ownerAccountID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="performedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="rawOCR" optional="YES" attributeType="Transformable"/>
+        <attribute name="reportedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="source" attributeType="Integer 32" defaultValueString="1" usesScalarValueType="YES"/>
+        <attribute name="status" attributeType="Integer 32" defaultValueString="1" usesScalarValueType="YES"/>
+        <attribute name="subCategory" attributeType="String" defaultValueString=""/>
+        <attribute name="updatedAt" attributeType="Date" usesScalarValueType="NO"/>
+    </entity>
+    <entity name="KnowledgeChunkEntity" representedClassName="KnowledgeChunkEntity" syncable="YES">
+        <attribute name="content" attributeType="String" defaultValueString=""/>
+        <attribute name="createdAt" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="documentID" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="id" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="ownerAccountID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="sequence" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="updatedAt" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="vectorData" optional="YES" attributeType="Binary"/>
+    </entity>
+    <entity name="KnowledgeDocumentEntity" representedClassName="KnowledgeDocumentEntity" syncable="YES">
+        <attribute name="boundModelID" optional="YES" attributeType="String"/>
+        <attribute name="chunkCount" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="content" attributeType="String" defaultValueString=""/>
+        <attribute name="contentHash" attributeType="String" defaultValueString=""/>
+        <attribute name="createdAt" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="deletedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="excerpt" attributeType="String" defaultValueString=""/>
+        <attribute name="id" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="isRemoteDeleted" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="isEmbeddingIndexed" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="knowledgeBaseID" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="lastEmbeddingModelName" optional="YES" attributeType="String"/>
+        <attribute name="lastSyncAttemptAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="lastSyncErrorCode" optional="YES" attributeType="String"/>
+        <attribute name="lastSyncStateRaw" attributeType="String" defaultValueString="localOnly"/>
+        <attribute name="lastSyncSucceededAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="ownerAccountID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="scopeRaw" attributeType="String" defaultValueString="personal"/>
+        <attribute name="serverRevision" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="serverUpdatedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="sourceRaw" attributeType="String" defaultValueString="user"/>
+        <attribute name="title" attributeType="String" defaultValueString=""/>
+        <attribute name="updatedAt" attributeType="Date" usesScalarValueType="NO"/>
+    </entity>
+    <entity name="KnowledgeSyncOutboxEntity" representedClassName="KnowledgeSyncOutboxEntity" syncable="YES">
+        <attribute name="attemptCount" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="baseRevision" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="createdAt" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="documentID" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="lastErrorCode" optional="YES" attributeType="String"/>
+        <attribute name="mutationID" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="nextAttemptAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="operationRaw" attributeType="String" defaultValueString="create"/>
+        <attribute name="ownerAccountID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="payloadData" attributeType="Binary"/>
+        <attribute name="requestHash" attributeType="String" defaultValueString=""/>
+        <attribute name="stateRaw" attributeType="String" defaultValueString="pending"/>
+        <attribute name="updatedAt" attributeType="Date" usesScalarValueType="NO"/>
+    </entity>
+    <entity name="MemoryEntity" representedClassName="MemoryEntity" syncable="YES">
+        <attribute name="confirmationStatus" attributeType="String" defaultValueString="not_required"/>
+        <attribute name="content" attributeType="String" defaultValueString=""/>
+        <attribute name="createdAt" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="deletedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="documentKey" attributeType="String" defaultValueString="preferences"/>
+        <attribute name="expiresAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="id" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="isPinned" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="isRemoteDeleted" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="lastSyncedRevision" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="lastSyncAttemptAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="lastSyncErrorAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="lastSyncErrorCode" optional="YES" attributeType="String"/>
+        <attribute name="lastSyncSucceededAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="layer" attributeType="String" defaultValueString="L3"/>
+        <attribute name="memberID" optional="YES" attributeType="Integer 64" usesScalarValueType="YES"/>
+        <attribute name="memoryType" attributeType="String" defaultValueString="preference"/>
+        <attribute name="normalizedKey" attributeType="String" defaultValueString=""/>
+        <attribute name="ownerAccountID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="revision" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="scope" attributeType="String" defaultValueString="account"/>
+        <attribute name="scopeKey" attributeType="String" defaultValueString="account"/>
+        <attribute name="sectionKey" attributeType="String" defaultValueString="answer_style"/>
+        <attribute name="sensitivity" attributeType="String" defaultValueString="normal"/>
+        <attribute name="serverSnapshotHash" optional="YES" attributeType="String"/>
+        <attribute name="serverUpdatedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="sortOrder" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="source" attributeType="String" defaultValueString="user"/>
+        <attribute name="status" attributeType="String" defaultValueString="active"/>
+        <attribute name="structuredValueData" optional="YES" attributeType="Binary"/>
+        <attribute name="syncStateRaw" attributeType="String" defaultValueString="local_only"/>
+        <attribute name="threadID" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="title" attributeType="String" defaultValueString=""/>
+        <attribute name="updatedAt" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="agentKey" optional="YES" attributeType="String"/>
+    </entity>
+    <entity name="MemorySyncOutboxEntity" representedClassName="MemorySyncOutboxEntity" syncable="YES">
+        <attribute name="attemptCount" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="baseRevision" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="createdAt" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="id" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="lastErrorAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="lastErrorCode" optional="YES" attributeType="String"/>
+        <attribute name="memoryID" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="mutationID" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="nextRetryAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="operationRaw" attributeType="String" defaultValueString="create"/>
+        <attribute name="ownerAccountID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="payloadData" attributeType="Binary"/>
+        <attribute name="payloadHash" attributeType="String" defaultValueString=""/>
+        <attribute name="stateRaw" attributeType="String" defaultValueString="pending"/>
+        <attribute name="updatedAt" attributeType="Date" usesScalarValueType="NO"/>
+    </entity>
+    <entity name="MemorySyncCursorEntity" representedClassName="MemorySyncCursorEntity" syncable="YES">
+        <attribute name="cursor" optional="YES" attributeType="String"/>
+        <attribute name="lastPullErrorCode" optional="YES" attributeType="String"/>
+        <attribute name="lastPullStartedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="lastPullSucceededAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="ownerAccountID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="schemaVersion" attributeType="Integer 32" defaultValueString="1" usesScalarValueType="YES"/>
+        <attribute name="updatedAt" attributeType="Date" usesScalarValueType="NO"/>
+    </entity>
+    <entity name="MemorySettingsEntity" representedClassName="MemorySettingsEntity" syncable="YES">
+        <attribute name="allowCrossThreadRecall" attributeType="Boolean" defaultValueString="YES" usesScalarValueType="YES"/>
+        <attribute name="allowSensitiveSources" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="allowToolWrite" attributeType="Boolean" defaultValueString="YES" usesScalarValueType="YES"/>
+        <attribute name="autoConsolidationEnabled" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="isEnabled" attributeType="Boolean" defaultValueString="YES" usesScalarValueType="YES"/>
+        <attribute name="maxRecallCount" attributeType="Integer 32" defaultValueString="5" usesScalarValueType="YES"/>
+        <attribute name="ownerAccountID" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="revision" attributeType="Integer 64" defaultValueString="1" usesScalarValueType="YES"/>
+        <attribute name="serverUpdatedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="syncStateRaw" attributeType="String" defaultValueString="synced"/>
+        <attribute name="updatedAt" attributeType="Date" usesScalarValueType="NO"/>
+    </entity>
+</model>

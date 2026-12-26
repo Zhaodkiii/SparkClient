@@ -12,7 +12,7 @@
 "tool.summary.fetch_workout_details" = "用途：检索运动记录（跑步、步行、骑行等）。输入：start_date、end_date；可选 types 筛选活动类型；max_items 限制返回条数。可与 fetch_step_details、fetch_energy_details 联用。";
 "tool.summary.generate_structured_health_card" = "用途：生成可保存的结构化健康卡片（后台 AI 抽取）。调用时 report_type 指定卡片类型，raw_text 必须是你提炼后的关键摘录（勿传完整 OCR）。可选 oss_file_id（整数）。";
 "tool.summary.query_tasks_by_member" = "用途：按成员维度查询已有任务（主任务+子任务状态），用于任务生成前去重分析。member_id 可选，默认当前主页成员。调用规则：在 generate_task 前必须先调用。输出必须是结构化 JSON。";
-"tool.summary.generate_task" = "用途：基于用户输入生成“待确认任务卡片 JSON”，并执行异步任务抽取与相似任务分析。member_id 可选，默认当前主页成员。可选传入 task_type、title、description、business_type、business_id；体检计划任务保持 task_type=medical，并传 business_type=knowledge、business_id=知识库文档ID。";
+"tool.summary.generate_task" = "用途：基于用户输入生成“待确认任务卡片 JSON”，并执行异步任务抽取与相似任务分析。member_id 可选，默认当前主页成员。可选传入 task_type、title、description、business_type、business_id；体检计划任务保持 task_type=medical，并传 business_type=knowledge、business_id=知识库文档ID。仅支持医疗、运动和饮食。其他事项只给文字建议。用用户要求的语言写标题与描述，保留原始时长和频率，不得补充用户未指定的目标。";
 "tool.summary.search_knowledge_bag" = "用途：检索本地知识背包并返回摘要。触发场景：问题与个人笔记/文档相关。输入要求：query 精准描述主题。优先使用本工具，再考虑 search_online。可与 retrieve_memory 联用。";
 "tool.summary.create_knowledge_document" = "用途：创建知识文档。默认生成可预览草稿；当 auto_save=true 时必须直接保存到知识库，并返回 business_type=knowledge 与 business_id=文档ID。title 简短关键；content 使用 Markdown。";
 "tool.summary.search_calendar_and_reminders" = "用途：筛选系统日历事件与提醒事项。至少需提供关键词、日期范围或地点之一。日期 yyyy‑MM‑dd，本地时区。若所有过滤条件为空，不应调用。可与 get_current_location 联用。";

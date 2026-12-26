@@ -39,15 +39,16 @@ struct SendChatMessageUseCase: Sendable {
         self.medicalQueryAPI = medicalQueryAPI
     }
 
-    /// 发送消息核心业务方法：处理输入、上传附件、保存消息、调用AI生成、返回对话快照
+    /// 发送消息核心业务方法：处理输入、上传附件、保存消息、调用AI生成、返回定稿的助手消息
     func execute(
-        threadID: UUID?,                     // 对话线程ID
+        threadID: UUID,
         memberID: Int? = nil,                // 成员ID
         userInput: String,                   // 用户输入文本
         composerAttachments: [ChatComposerAttachmentPreview] = [],  // 编辑区附件
         preparedAttachments: [ChatPreparedAttachment] = [],        // 已预处理的附件
         healthResourceRefs: [HealthResourceRef] = [],
         selectedChatModelName: String? = nil, // 用户选择的模型名称
+        userClientMessageID: UUID = UUID(),
         assistantClientMessageID: UUID,      // 助手消息客户端ID
         inference: ChatOrchestratorInferenceOptions = .default,    // 推理选项
         modelReasoning: ChatModelReasoningContext = .unknown,      // 模型推理上下文
@@ -55,10 +56,10 @@ struct SendChatMessageUseCase: Sendable {
         sendsOriginalImagesToAI: Bool = false, // 本次多模态发送是否使用原图
         cancellationToken: AIRuntimeCancellationToken? = nil,      // 取消令牌
         onImageUploadProgress: (@Sendable (UUID, Double) -> Void)? = nil,           // 图片上传进度
-        onUserMessagePersisted: (@Sendable (_ snapshot: ChatThreadSnapshot) async -> Void)? = nil,  // 用户消息落库回调
-        onAssistantPartial: (@Sendable (ChatAssistantPartialDelta) async -> Void)? = nil,         // AI流式返回回调
+        onUserMessagePersisted: (@Sendable (_ saved: ChatMessage) async -> Void)? = nil,  // 用户消息落库回调
+        onAssistantStarted: (@MainActor @Sendable (ChatMessage) -> Void)? = nil,
         cachedMemberCompleteData: SparkMedicalSyncAPI.RemoteMemberCompleteData? = nil
-    ) async throws -> ChatThreadSnapshot {
+    ) async throws -> ChatMessage? {
         // 清理用户输入首尾空白
         let sanitizedInput = userInput.trimmingCharacters(in: .whitespacesAndNewlines)
         // 校验：输入不能为空 + 无附件 + 无小任务，直接抛空输入错误
@@ -70,8 +71,6 @@ struct SendChatMessageUseCase: Sendable {
             throw ChatFeatureError.emptyInput
         }
 
-        // 获取AI配置快照
-        let catalogSnapshot = await aiConfigCenter.currentSnapshot()
         // 获取生效的场景模型配置
         let bundles = try await aiConfigCenter.effectiveScenarioBundles()
         let start = Date()
@@ -84,14 +83,10 @@ struct SendChatMessageUseCase: Sendable {
         do {
             // 检查是否被取消
             try cancellationToken?.checkCancellation()
-            // 获取或创建对话线程
-            let thread = try await resolveThread(
-                existingThreadID: threadID,
-                memberID: memberID,
-                firstUserInput: smallTask?.name ?? sanitizedInput,
-                defaultImageDeliveryRaw: catalogSnapshot.defaultThreadImageDeliveryModeRaw
-            )
-            
+            guard let thread = await repository.loadThread(id: threadID) else {
+                throw ChatFeatureError.threadNotFound
+            }
+
             // 模型名称清洗处理
             let trimmedSelected = selectedChatModelName?.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
             let trimmedThreadModel = thread.currentModelName?.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
@@ -112,16 +107,6 @@ struct SendChatMessageUseCase: Sendable {
                 modelRow: resolvedRow
             )
             
-            // 构建系统提示词
-            let systemPrompt = await systemPromptWithRelevantMemory(
-                base: ChatSystemPromptResolver().resolve(
-                    sessionPrompt: thread.rolePrompt,
-                    agentPrompt: resolvedRow.systemPrompt,
-                    smallTask: smallTask
-                ),
-                query: sanitizedInput
-            )
-
             // 如果线程模型和当前选择不一致，更新线程的模型配置
             if thread.currentModelName != persistedModelName {
                 await repository.updateThreadGenerationConfig(
@@ -267,7 +252,7 @@ struct SendChatMessageUseCase: Sendable {
                 )
             }
 
-            let clientMessageID = UUID()
+            let clientMessageID = userClientMessageID
             for (index, ref) in healthResourceRefs.enumerated() {
                 let payload = ref.toMessagePayload(refIndex: index + 1)
                 userBlocks.append(
@@ -288,8 +273,10 @@ struct SendChatMessageUseCase: Sendable {
             }
 
             // 保存用户消息到本地数据库
-            _ = try await repository.appendMessage(
+            try cancellationToken?.checkCancellation()
+            let savedUser = try await repository.appendMessage(
                 ChatMessage(
+                    id: clientMessageID,
                     threadID: thread.id,
                     role: .user,
                     blocks: userBlocks,
@@ -305,22 +292,35 @@ struct SendChatMessageUseCase: Sendable {
                 module: .general
             )
 
-            // 加载当前对话所有历史消息
-            let history = await repository.loadMessages(threadID: thread.id, limit: nil, before: nil)
-            try await messageRunActor.startAssistantMessage(
+            if let onUserMessagePersisted {
+                await onUserMessagePersisted(savedUser)
+            }
+            try cancellationToken?.checkCancellation()
+            let placeholder = try await messageRunActor.startAssistantMessage(
                 threadID: thread.id,
                 assistantClientMessageID: assistantClientMessageID,
                 modelName: resolvedRow.name,
                 priceTier: resolvedRow.priceTier
             )
-            let visibleHistory = await repository.loadMessages(threadID: thread.id, limit: nil, before: nil)
-            // 回调：用户消息已落库
-            if let onUserMessagePersisted {
-                await onUserMessagePersisted(
-                    ChatThreadSnapshot(thread: thread, messages: visibleHistory)
-                )
-            }
-            
+            await onAssistantStarted?(placeholder)
+            let recent = await repository.loadMessages(
+                threadID: thread.id, limit: Self.contextWindow(thread), before: nil
+            )
+            let history = recent.filter {
+                $0.clientMessageID != assistantClientMessageID && $0.clientMessageID != clientMessageID
+                    && ($0.role != .assistant || ($0.deliveryState != .failed && $0.deliveryState != .sending))
+            } + [savedUser]
+            try cancellationToken?.checkCancellation()
+            // 构建系统提示词
+            let systemPrompt = await systemPromptWithRelevantMemory(
+                base: ChatSystemPromptResolver().resolve(
+                    sessionPrompt: thread.rolePrompt,
+                    agentPrompt: resolvedRow.systemPrompt,
+                    smallTask: smallTask
+                ),
+                query: sanitizedInput
+            )
+
             // 构建成员上下文摘要（问报告时由 healthResourceContext 承担，跳过多 kind 列表拉取）
             let contextMemberID = smallTask == nil ? thread.memberID : nil
             let memberContextSummary: String
@@ -350,12 +350,7 @@ struct SendChatMessageUseCase: Sendable {
                 cachedMemberCompleteData: cachedMemberCompleteData
             )
             if healthResourceRefs.isEmpty == false {
-                if healthContextForAI == nil {
-                    logger.warning(
-                        "健康资料上下文解析为空，refs=\(healthResourceRefs.count)",
-                        module: .general
-                    )
-                }
+                guard healthContextForAI != nil else { throw ChatFeatureError.healthResourcesUnavailable }
                 logger.debug(
                     "问报告 AI 输入已组装，healthRefs=\(healthResourceRefs.count), questionLen=\(userQuestionForAI.count), contextLen=\(healthContextForAI?.count ?? 0)",
                     module: .general
@@ -388,6 +383,7 @@ struct SendChatMessageUseCase: Sendable {
             // userQuestionForAI 为本轮纯文本/问报告前缀问题；最终 provider user.content 由 ChatOrchestrator
             // 基于消息块、附件 OCR 与健康上下文合成，勿假定与网关 body 一致。
             // MARK: 核心：调用AI编排器生成回复（流式）
+            try cancellationToken?.checkCancellation()
             let output = try await orchestrator.generateReply(
                 userInput: userQuestionForAI,
                 healthResourceContext: healthContextForAI,
@@ -412,9 +408,6 @@ struct SendChatMessageUseCase: Sendable {
                     await messageRunActor.apply(
                         .assistantPartial(delta, assistantClientMessageID: assistantClientMessageID)
                     )
-                    if let onAssistantPartial {
-                        await onAssistantPartial(delta)
-                    }
                 },
                 messageRunActor: messageRunActor
             )
@@ -435,6 +428,7 @@ struct SendChatMessageUseCase: Sendable {
                 reasoningText: output.reasoningText,
                 reasoningDurationMs: output.reasoningDurationMs
             )
+            try cancellationToken?.checkCancellation()
             await messageRunActor.apply(
                 .finalizeAssistantBlocks(assistantBlocks, assistantClientMessageID: assistantClientMessageID)
             )
@@ -448,17 +442,13 @@ struct SendChatMessageUseCase: Sendable {
                 logger.warning("AI 完成原因需要提示，thread=\(shortID(thread.id)), finishReason=\(output.finishReason ?? "-")", module: .general)
             }
 
-            // 加载最新线程与消息，返回快照
-            guard let latestThread = await repository.loadThread(id: thread.id) else {
-                throw ChatFeatureError.threadNotFound
-            }
-            let latestHistory = await repository.loadMessages(threadID: thread.id, limit: nil, before: nil)
+            let latestHistory = await repository.loadMessages(clientMessageIDs: [assistantClientMessageID])
             let cost = Date().timeIntervalSince(start)
             logger.info(
                 "sendMessage 完成，thread=\(shortID(thread.id)), messages=\(latestHistory.count), cost=\(format(cost))s",
                 module: .general
             )
-            return ChatThreadSnapshot(thread: latestThread, messages: latestHistory)
+            return latestHistory.first
         } catch {
             // 异常日志
             let cost = Date().timeIntervalSince(start)
@@ -469,6 +459,7 @@ struct SendChatMessageUseCase: Sendable {
 
     func executeRegenerateReply(
         threadID: UUID,
+        retryBefore: ChatMessage? = nil,
         memberID: Int? = nil,
         selectedChatModelName: String? = nil,
         assistantClientMessageID: UUID,
@@ -476,9 +467,9 @@ struct SendChatMessageUseCase: Sendable {
         modelReasoning: ChatModelReasoningContext = .unknown,
         sendsOriginalImagesToAI: Bool = false,
         cancellationToken: AIRuntimeCancellationToken? = nil,
-        onAssistantPartial: (@Sendable (ChatAssistantPartialDelta) async -> Void)? = nil,
+        onAssistantStarted: (@MainActor @Sendable (ChatMessage) -> Void)? = nil,
         cachedMemberCompleteData: SparkMedicalSyncAPI.RemoteMemberCompleteData? = nil
-    ) async throws -> ChatThreadSnapshot {
+    ) async throws -> ChatMessage? {
         let bundles = try await aiConfigCenter.effectiveScenarioBundles()
         let start = Date()
         logger.info(
@@ -524,11 +515,16 @@ struct SendChatMessageUseCase: Sendable {
                 )
             }
 
-            let history = await repository.loadMessages(threadID: thread.id, limit: nil, before: nil)
-            let replayHistory = history.filter { $0.deliveryState != .failed }
-            guard let latestUserMessage = replayHistory.last(where: { $0.role == .user && $0.isTombstone == false }) else {
+            guard retryBefore == nil || retryBefore?.threadID == thread.id else { throw ChatFeatureError.threadNotFound }
+            let history = await repository.loadMessages(
+                threadID: thread.id, limit: Self.contextWindow(thread),
+                before: retryBefore?.createdAt, beforeClientMessageID: retryBefore?.clientMessageID
+            )
+            guard let index = history.lastIndex(where: { $0.role == .user && !$0.isTombstone }) else {
                 throw ChatFeatureError.emptyInput
             }
+            let latestUserMessage = history[index]
+            let replayHistory = history[...index].filter { $0.deliveryState != .failed || $0.role == .user }
             let replayUserInput = latestUserMessage.blocks
                 .compactMap(\.text)
                 .joined(separator: "\n")
@@ -571,12 +567,13 @@ struct SendChatMessageUseCase: Sendable {
                     module: .aiConfig
                 )
             }
-            try await messageRunActor.startAssistantMessage(
+            let placeholder = try await messageRunActor.startAssistantMessage(
                 threadID: thread.id,
                 assistantClientMessageID: assistantClientMessageID,
                 modelName: resolvedRow.name,
                 priceTier: resolvedRow.priceTier
             )
+            await onAssistantStarted?(placeholder)
 
             var healthContextForAI: String?
             if replayHealthRefs.isEmpty == false, let resolveMemberID = contextMemberID ?? replayHealthRefs.first?.memberID,
@@ -595,6 +592,10 @@ struct SendChatMessageUseCase: Sendable {
                 }
             }
 
+            guard replayHealthRefs.isEmpty || healthContextForAI != nil else {
+                throw ChatFeatureError.healthResourcesUnavailable
+            }
+            try cancellationToken?.checkCancellation()
             let output = try await orchestrator.generateReply(
                 userInput: replayUserInput,
                 healthResourceContext: healthContextForAI,
@@ -619,9 +620,6 @@ struct SendChatMessageUseCase: Sendable {
                     await messageRunActor.apply(
                         .assistantPartial(delta, assistantClientMessageID: assistantClientMessageID)
                     )
-                    if let onAssistantPartial {
-                        await onAssistantPartial(delta)
-                    }
                 },
                 messageRunActor: messageRunActor
             )
@@ -637,6 +635,7 @@ struct SendChatMessageUseCase: Sendable {
                 reasoningText: output.reasoningText,
                 reasoningDurationMs: output.reasoningDurationMs
             )
+            try cancellationToken?.checkCancellation()
             await messageRunActor.apply(
                 .finalizeAssistantBlocks(assistantBlocks, assistantClientMessageID: assistantClientMessageID)
             )
@@ -649,21 +648,23 @@ struct SendChatMessageUseCase: Sendable {
                 logger.warning("重新生成完成原因需要提示，thread=\(shortID(thread.id)), finishReason=\(output.finishReason ?? "-")", module: .general)
             }
 
-            guard let latestThread = await repository.loadThread(id: thread.id) else {
-                throw ChatFeatureError.threadNotFound
-            }
-            let latestHistory = await repository.loadMessages(threadID: thread.id, limit: nil, before: nil)
+            let latestHistory = await repository.loadMessages(clientMessageIDs: [assistantClientMessageID])
             let cost = Date().timeIntervalSince(start)
             logger.info(
                 "regenerateReply 完成，thread=\(shortID(thread.id)), messages=\(latestHistory.count), cost=\(format(cost))s",
                 module: .general
             )
-            return ChatThreadSnapshot(thread: latestThread, messages: latestHistory)
+            return latestHistory.first
         } catch {
             let cost = Date().timeIntervalSince(start)
             logger.error("regenerateReply 失败，cost=\(format(cost))s error=\(error.localizedDescription)", module: .general)
             throw error
         }
+    }
+
+    /// Keep the model context independent of the number of UI pages opened.
+    private static func contextWindow(_ thread: ChatThread) -> Int {
+        min(256, max(20, thread.maxMessages)) + 2
     }
 
     private func buildAssistantBlocks(
@@ -692,36 +693,6 @@ struct SendChatMessageUseCase: Sendable {
             )
         )
         return blocks
-    }
-
-    private func resolveThread(
-        existingThreadID: UUID?,
-        memberID: Int?,
-        firstUserInput: String,
-        defaultImageDeliveryRaw: String
-    ) async throws -> ChatThread {
-        let promptLocalizer = PromptLocalizer()
-        if let existingThreadID {
-            if let thread = await repository.loadThread(id: existingThreadID) {
-                await repository.setActiveThread(id: existingThreadID)
-                return thread
-            }
-            throw ChatFeatureError.threadNotFound
-        }
-
-        if let active = await repository.loadActiveThread() {
-            return active
-        }
-
-        let title = String(firstUserInput.prefix(18))
-        let created = await repository.createThread(
-            memberID: nil,
-            title: title.isEmpty ? promptLocalizer.newThreadTitle() : title,
-            imageDeliveryModeRaw: defaultImageDeliveryRaw,
-            rolePrompt: ""
-        )
-        await repository.setActiveThread(id: created.id)
-        return created
     }
 
     private func finishReasonNoticeText(_ rawReason: String?) -> String? {

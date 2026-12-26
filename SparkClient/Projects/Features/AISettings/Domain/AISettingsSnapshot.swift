@@ -17,8 +17,6 @@ nonisolated struct AISettingsSnapshot: Codable, Equatable, Sendable {
     var weatherConfigRevision: WeatherRuntimeConfigRevision
     /// Chat 对话外观偏好。
     var chatConversationAppearance: ChatConversationAppearancePreferences
-    /// Chat 会话 UI 架构偏好。默认 UIKit，SwiftUI 入口完全独立。
-    var chatConversationUIPreferences: ChatConversationUIPreferences
     /// Chat 工具交互展示偏好：成员选择、用户问答可分别选择 Sheet 或会话卡片。
     var chatToolInteractionPreferences: ChatToolInteractionPreferences
     /// 敏感工具结果发送给模型前的授权策略；按账号持久化。
@@ -48,7 +46,6 @@ nonisolated struct AISettingsSnapshot: Codable, Equatable, Sendable {
         searchConfigRevision: SearchRuntimeConfigRevision = SearchRuntimeConfigRevision(),
         weatherConfigRevision: WeatherRuntimeConfigRevision = WeatherRuntimeConfigRevision(),
         chatConversationAppearance: ChatConversationAppearancePreferences = .default,
-        chatConversationUIPreferences: ChatConversationUIPreferences = .default,
         chatToolInteractionPreferences: ChatToolInteractionPreferences = .default,
         toolModelEgressConsentPreferences: ToolModelEgressConsentPreferences = .default,
         chatComposerStartupPreferences: ChatComposerStartupPreferences = .default,
@@ -71,7 +68,6 @@ nonisolated struct AISettingsSnapshot: Codable, Equatable, Sendable {
         self.searchConfigRevision = searchConfigRevision
         self.weatherConfigRevision = weatherConfigRevision
         self.chatConversationAppearance = chatConversationAppearance
-        self.chatConversationUIPreferences = chatConversationUIPreferences
         self.chatToolInteractionPreferences = chatToolInteractionPreferences
         self.toolModelEgressConsentPreferences = toolModelEgressConsentPreferences
         self.chatComposerStartupPreferences = chatComposerStartupPreferences
@@ -97,7 +93,6 @@ nonisolated struct AISettingsSnapshot: Codable, Equatable, Sendable {
         searchConfigRevision: SearchRuntimeConfigRevision(),
         weatherConfigRevision: WeatherRuntimeConfigRevision(),
         chatConversationAppearance: .default,
-        chatConversationUIPreferences: .default,
         chatToolInteractionPreferences: .default,
         toolModelEgressConsentPreferences: .default,
         chatComposerStartupPreferences: .default,
@@ -237,7 +232,6 @@ nonisolated extension AISettingsSnapshot {
         var searchConfigRevision: SearchRuntimeConfigRevision
         var weatherConfigRevision: WeatherRuntimeConfigRevision
         var chatConversationAppearance: ChatConversationAppearancePreferences
-        var chatConversationUIPreferences: ChatConversationUIPreferences
         var chatToolInteractionPreferences: ChatToolInteractionPreferences
         var toolModelEgressConsentPreferences: ToolModelEgressConsentPreferences
         var chatComposerStartupPreferences: ChatComposerStartupPreferences
@@ -256,7 +250,6 @@ nonisolated extension AISettingsSnapshot {
             searchConfigRevision: SearchRuntimeConfigRevision(),
             weatherConfigRevision: WeatherRuntimeConfigRevision(),
             chatConversationAppearance: .default,
-            chatConversationUIPreferences: .default,
             chatToolInteractionPreferences: .default,
             toolModelEgressConsentPreferences: .default,
             chatComposerStartupPreferences: .default,
@@ -276,7 +269,6 @@ nonisolated extension AISettingsSnapshot {
             searchConfigRevision: SearchRuntimeConfigRevision,
             weatherConfigRevision: WeatherRuntimeConfigRevision,
             chatConversationAppearance: ChatConversationAppearancePreferences,
-            chatConversationUIPreferences: ChatConversationUIPreferences,
             chatToolInteractionPreferences: ChatToolInteractionPreferences,
             toolModelEgressConsentPreferences: ToolModelEgressConsentPreferences,
             chatComposerStartupPreferences: ChatComposerStartupPreferences,
@@ -294,7 +286,6 @@ nonisolated extension AISettingsSnapshot {
             self.searchConfigRevision = searchConfigRevision
             self.weatherConfigRevision = weatherConfigRevision
             self.chatConversationAppearance = chatConversationAppearance
-            self.chatConversationUIPreferences = chatConversationUIPreferences
             self.chatToolInteractionPreferences = chatToolInteractionPreferences
             self.toolModelEgressConsentPreferences = toolModelEgressConsentPreferences
             self.chatComposerStartupPreferences = chatComposerStartupPreferences
@@ -369,11 +360,6 @@ nonisolated extension AISettingsSnapshot {
                 forKey: .key("chatConversationAppearance"),
                 default: .default
             )
-            chatConversationUIPreferences = decodeSafely(
-                ChatConversationUIPreferences.self,
-                forKey: .key("chatConversationUIPreferences"),
-                default: .default
-            )
             chatToolInteractionPreferences = decodeSafely(
                 ChatToolInteractionPreferences.self,
                 forKey: .key("chatToolInteractionPreferences"),
@@ -439,7 +425,6 @@ nonisolated extension AISettingsSnapshot {
             try container.encode(searchConfigRevision, forKey: .key("searchConfigRevision"))
             try container.encode(weatherConfigRevision, forKey: .key("weatherConfigRevision"))
             try container.encode(chatConversationAppearance, forKey: .key("chatConversationAppearance"))
-            try container.encode(chatConversationUIPreferences, forKey: .key("chatConversationUIPreferences"))
             try container.encode(chatToolInteractionPreferences, forKey: .key("chatToolInteractionPreferences"))
             try container.encode(toolModelEgressConsentPreferences, forKey: .key("toolModelEgressConsentPreferences"))
             try container.encode(chatComposerStartupPreferences, forKey: .key("chatComposerStartupPreferences"))
@@ -462,7 +447,6 @@ nonisolated extension AISettingsSnapshot {
             searchConfigRevision: searchConfigRevision,
             weatherConfigRevision: weatherConfigRevision,
             chatConversationAppearance: chatConversationAppearance,
-            chatConversationUIPreferences: chatConversationUIPreferences,
             chatToolInteractionPreferences: chatToolInteractionPreferences,
             toolModelEgressConsentPreferences: toolModelEgressConsentPreferences,
             chatComposerStartupPreferences: chatComposerStartupPreferences,
@@ -496,7 +480,6 @@ nonisolated extension AISettingsSnapshot {
             searchConfigRevision: preferences.searchConfigRevision,
             weatherConfigRevision: preferences.weatherConfigRevision,
             chatConversationAppearance: preferences.chatConversationAppearance,
-            chatConversationUIPreferences: preferences.chatConversationUIPreferences,
             chatToolInteractionPreferences: preferences.chatToolInteractionPreferences,
             toolModelEgressConsentPreferences: preferences.toolModelEgressConsentPreferences,
             chatComposerStartupPreferences: preferences.chatComposerStartupPreferences,

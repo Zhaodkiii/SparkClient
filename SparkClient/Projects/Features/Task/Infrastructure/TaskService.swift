@@ -25,8 +25,11 @@ struct TaskService {
 
     // MARK: - 任务 CRUD
 
-    func fetchTasks(memberID: Int?, since: Date?) async throws -> [HealthTask] {
+    func fetchTasks(memberID: Int?, since: Date?, taskID: Int? = nil) async throws -> [HealthTask] {
         var query: [URLQueryItem] = []
+        if let taskID {
+            query.append(URLQueryItem(name: "task_id", value: String(taskID)))
+        }
         if let memberID {
             query.append(URLQueryItem(name: "member_id", value: "\(memberID)"))
         }

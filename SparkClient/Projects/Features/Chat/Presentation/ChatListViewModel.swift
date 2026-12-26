@@ -9,8 +9,7 @@ final class ChatListViewModel: ObservableObject {
     private let loadMembersUseCase: LoadMembersUseCase
     private let selectMemberUseCase: SelectMemberUseCase
     private let selectedMemberIDPersistence: any SelectedMemberIDPersisting
-    private let loadChatThreadsUseCase: LoadChatThreadsUseCase
-    private let loadChatMessagesUseCase: LoadChatMessagesUseCase
+    private let chatRepository: any ChatThreadStoring
     private let createThreadUseCase: CreateThreadUseCase
     private let deleteThreadUseCase: DeleteThreadUseCase
     private let updateThreadMetadataUseCase: UpdateChatThreadMetadataUseCase
@@ -18,9 +17,12 @@ final class ChatListViewModel: ObservableObject {
     private let chatSyncSupervisor: ChatSyncSupervisor
     private let notificationClient: any NotificationClient
     private let logger: Logger
+    private let listUpdates = ChatLoadCoordinator()
+    private let listScope = UUID()
     private var hasLoadedForList = false
     private var didAttemptEmptyListRemoteRefresh = false
-    private var cancellables = Set<AnyCancellable>()
+    private var subscription: Task<Void, Never>?
+    deinit { subscription?.cancel() }
 
     /// 公共“获取可复用 Thread，必要时创建”编排器（CHAT-000041）。
     /// - Note: 单飞门在 account 级共享实例上保持，账号切换由 `resetForSessionSwitch()` 清空。
@@ -38,7 +40,7 @@ final class ChatListViewModel: ObservableObject {
                 return await self.createThread()
             },
             reloadThreads: { [weak self] in
-                await self?.reloadThreads(selectFirstIfNeeded: false)
+                await self?.reloadThreads()
             },
             isAccountActive: { [weak self] accountID in
                 guard let self else { return false }
@@ -52,7 +54,6 @@ final class ChatListViewModel: ObservableObject {
     @Published private(set) var hasFinishedInitialLocalLoad = false
     @Published private(set) var isRefreshingEmptyListFallback = false
     @Published private(set) var isCreatingQuickStartThread = false
-    @Published private(set) var quickStartCreationError: String?
 
     init(
         stateStore: ChatStateStore,
@@ -61,8 +62,8 @@ final class ChatListViewModel: ObservableObject {
         loadMembersUseCase: LoadMembersUseCase,
         selectMemberUseCase: SelectMemberUseCase,
         selectedMemberIDPersistence: any SelectedMemberIDPersisting,
-        loadChatThreadsUseCase: LoadChatThreadsUseCase,
-        loadChatMessagesUseCase: LoadChatMessagesUseCase,
+        chatRepository: any ChatThreadStoring,
+        commits: ChatCommitFeed,
         createThreadUseCase: CreateThreadUseCase,
         deleteThreadUseCase: DeleteThreadUseCase,
         updateThreadMetadataUseCase: UpdateChatThreadMetadataUseCase,
@@ -77,8 +78,7 @@ final class ChatListViewModel: ObservableObject {
         self.loadMembersUseCase = loadMembersUseCase
         self.selectMemberUseCase = selectMemberUseCase
         self.selectedMemberIDPersistence = selectedMemberIDPersistence
-        self.loadChatThreadsUseCase = loadChatThreadsUseCase
-        self.loadChatMessagesUseCase = loadChatMessagesUseCase
+        self.chatRepository = chatRepository
         self.createThreadUseCase = createThreadUseCase
         self.deleteThreadUseCase = deleteThreadUseCase
         self.updateThreadMetadataUseCase = updateThreadMetadataUseCase
@@ -87,22 +87,21 @@ final class ChatListViewModel: ObservableObject {
         self.notificationClient = notificationClient
         self.logger = logger
 
-        NotificationCenter.default.publisher(for: .sparkChatDatabaseDidChange)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] note in
+        let stream = commits.subscribe()
+        subscription = Task { [weak self] in
+            for await event in stream where event.affectsThreadList {
                 guard let self else { return }
-                Task { @MainActor in
-                    guard case .signedIn = self.sessionStore.state else { return }
-                    if let event = note.chatConversationChangeEvent {
-                        guard event.affectsThreadList else { return }
-                        if await self.tryPatchThreadList(for: event) {
-                            return
-                        }
+                let ids = event.threadID.map { [$0] } ?? []
+                self.listUpdates.schedule(threadID: self.listScope, ids: ids) { [weak self] changes in
+                    guard let self, case .signedIn = self.sessionStore.state else { return }
+                    if let changes {
+                        for id in changes where !Task.isCancelled { await self.patchThread(id) }
+                    } else {
+                        await self.reloadThreads()
                     }
-                    await self.reloadThreads(selectFirstIfNeeded: false)
                 }
             }
-            .store(in: &cancellables)
+        }
     }
 
     func loadForListIfNeeded() async {
@@ -134,8 +133,9 @@ final class ChatListViewModel: ObservableObject {
         stateStore.setLoading(true)
         defer { stateStore.setLoading(false) }
 
-        await ensureMemberContextLoaded()
-        await reloadThreads(selectFirstIfNeeded: true)
+        async let members: Void = ensureMemberContextLoaded()
+        await reloadThreads()
+        await members
     }
 
     func refreshThreads() async {
@@ -148,7 +148,7 @@ final class ChatListViewModel: ObservableObject {
                 source: "chat.list.refresh"
             )
         }
-        await reloadThreads(selectFirstIfNeeded: false)
+        await reloadThreads()
     }
 
     /// CHAT-000029 3.1：默认绑定成员前置解析。
@@ -170,12 +170,18 @@ final class ChatListViewModel: ObservableObject {
     /// 从医疗详情等外部上下文新建会话时使用显式成员，避免沿用首页当前成员。
     /// 新会话元数据由 ChatSyncSupervisor 后台同步，不阻塞进入会话。
     @discardableResult
-    func createThread(memberID: Int?, title: String) async -> UUID {
-        let thread = await createThreadUseCase.execute(
-            memberID: memberID,
-            title: title
-        )
-        await reloadThreads(selectFirstIfNeeded: false)
+    func createThread(memberID: Int?, title: String) async -> UUID? {
+        let epoch = stateStore.sessionEpoch
+        let thread: ChatThread
+        do {
+            thread = try await createThreadUseCase.execute(memberID: memberID, title: title)
+        } catch {
+            notificationClient.error(error.localizedDescription, title: L10n.text("common.error"), source: "chat.create")
+            return nil
+        }
+        guard epoch == stateStore.sessionEpoch else { return nil }
+        await patchThread(thread.id)
+        guard epoch == stateStore.sessionEpoch, !Task.isCancelled else { return nil }
         stateStore.markThreadAsNewlyCreated(thread.id)
         stateStore.setSelectedThreadID(thread.id)
         return thread.id
@@ -209,31 +215,15 @@ final class ChatListViewModel: ObservableObject {
             module: .general
         )
         isCreatingQuickStartThread = true
-        quickStartCreationError = nil
         defer { isCreatingQuickStartThread = false }
 
         let initialMemberID = await resolveInitialMemberIDForNewThread()
-        let thread = await createThreadUseCase.execute(
-            memberID: initialMemberID,
-            title: mode.title
-        )
-        // 新会话元数据由 ChatSyncSupervisor 监听 threadsChanged 后台推送，不阻塞进入会话
-        await reloadThreads(selectFirstIfNeeded: false)
-        stateStore.markThreadAsNewlyCreated(thread.id)
-        stateStore.setSelectedThreadID(thread.id)
-        stateStore.setDraft(mode.initialDraft, for: thread.id)
-        logger.info(
-            "Chat 快捷建会话完成 thread=\(thread.id.uuidString.prefix(8)) source=\(source)",
-            module: .general
-        )
-        return thread.id
+        guard let id = await createThread(memberID: initialMemberID, title: mode.title) else { return nil }
+        stateStore.setDraft(mode.initialDraft, for: id)
+        return id
     }
 
     func selectThread(_ threadID: UUID) {
-        stateStore.setSelectedThreadID(threadID)
-    }
-
-    func selectAndPrepare(threadID: UUID) async {
         stateStore.setSelectedThreadID(threadID)
     }
 
@@ -247,8 +237,9 @@ final class ChatListViewModel: ObservableObject {
     }
 
     func deleteThread(_ threadID: UUID) async {
+        stateStore.discardRun(for: threadID)
         await deleteThreadUseCase.execute(threadID: threadID)
-        await reloadThreads(selectFirstIfNeeded: true)
+        await patchThread(threadID)
     }
 
     func updateThreadAppearance(
@@ -263,7 +254,7 @@ final class ChatListViewModel: ObservableObject {
             iconName: iconName,
             iconColorName: iconColorName
         )
-        await reloadThreads(selectFirstIfNeeded: false)
+        await patchThread(threadID)
     }
 
     func toggleThreadPinned(_ threadID: UUID) async {
@@ -276,41 +267,37 @@ final class ChatListViewModel: ObservableObject {
             isPinned: isPinned,
             pinnedAt: pinnedAt
         )
-        await reloadThreads(selectFirstIfNeeded: false)
+        await patchThread(threadID)
     }
 
     func resetForSessionSwitch() {
+        listUpdates.cancel()
         hasLoadedForList = false
         hasFinishedInitialLocalLoad = false
         didAttemptEmptyListRemoteRefresh = false
         isRefreshingEmptyListFallback = false
         isCreatingQuickStartThread = false
-        quickStartCreationError = nil
         threadAcquisitionCoordinator.reset()
     }
 
-    private func reloadThreads(selectFirstIfNeeded: Bool) async {
-        let threads = await loadChatThreadsUseCase.execute()
+    private func reloadThreads() async {
+        let epoch = stateStore.sessionEpoch
+        let threads = await chatRepository.loadThreadListItems()
+        guard epoch == stateStore.sessionEpoch else { return }
         stateStore.setThreads(threads)
 
-        if selectFirstIfNeeded,
-           stateStore.selectedThreadID == nil {
-            stateStore.setSelectedThreadID(threads.first?.id)
-        }
     }
 
     /// 已知 `threadID` 的变更：只刷新投影行，避免整表 `loadThreadListItems`。
-    private func tryPatchThreadList(for event: ChatConversationChangeEvent) async -> Bool {
-        guard let threadID = event.threadID else { return false }
-        if stateStore.threadItems.isEmpty {
-            return false
-        }
-        if let item = await loadChatThreadsUseCase.execute(threadID: threadID) {
+    private func patchThread(_ threadID: UUID) async {
+        let epoch = stateStore.sessionEpoch
+        let updated = await chatRepository.loadThreadListItem(threadID: threadID)
+        guard epoch == stateStore.sessionEpoch, !Task.isCancelled else { return }
+        if let item = updated {
             stateStore.upsertThreadListItem(item)
         } else {
             stateStore.removeThreadListItem(id: threadID)
         }
-        return true
     }
 
     private func ensureMemberContextLoaded() async {

@@ -137,7 +137,6 @@ final class ChatThreadAcquisitionCoordinatorTests: XCTestCase {
                         thread: thread,
                         latestMessagePreview: "",
                         latestMessageAt: Date(),
-                        unreadCount: 0,
                         latestListImageAttachment: nil,
                         hasUserMessage: false
                     )
@@ -182,7 +181,6 @@ final class ChatThreadAcquisitionCoordinatorTests: XCTestCase {
             thread: thread,
             latestMessagePreview: "",
             latestMessageAt: latestMessageAt,
-            unreadCount: 0,
             latestListImageAttachment: nil,
             hasUserMessage: hasUserMessage
         )

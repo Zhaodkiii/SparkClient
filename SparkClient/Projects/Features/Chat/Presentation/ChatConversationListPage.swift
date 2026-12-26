@@ -536,12 +536,10 @@ struct ChatConversationListPage: View {
     ///
     /// 流程：
     /// 1. 在列表中选中该会话
-    /// 2. 预加载消息数据，锁定底部视口保证打开时滚动到底部
-    /// 3. 向 Chat Tab 宿主发出内部导航 request
+    /// 2. 向 Chat Tab 宿主发出内部导航 request
     /// - Parameter threadID: 要导航到的会话 ID
     private func navigateToThread(_ threadID: UUID, source: ChatPresentationSource) async {
         listViewModel.selectThread(threadID)
-        await detailViewModel.loadMessagesIfNeeded(for: threadID, lockBottomViewport: true)
         if source.isAutomatic {
             onPresentChat(ChatPresentationRequest(threadID: threadID, source: source))
         } else {

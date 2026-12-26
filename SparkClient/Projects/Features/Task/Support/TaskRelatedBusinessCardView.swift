@@ -140,6 +140,8 @@ struct TaskRelatedBusinessCardView: View {
 extension String {
     var taskBusinessTypeDisplayName: String {
         switch trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "ai_task_generation":
+            return L10n.text("chat.task.generated")
         case "knowledge":
             return NSLocalizedString("task.business_type.knowledge", comment: "知识库")
         case "":

@@ -40,12 +40,16 @@ final class ChatSwiftUIScrollAnchorPolicy: ObservableObject {
     }
 
     func markUserInteraction() {
-        hasUserInteractedSinceOpen = true
+        if !hasUserInteractedSinceOpen { hasUserInteractedSinceOpen = true }
+    }
+
+    func resumeFollowing() {
+        if hasUserInteractedSinceOpen { hasUserInteractedSinceOpen = false }
+        hasScrolledToBottomSinceOpen = true
     }
 
     func shouldScrollToBottom(
         frame: ChatSwiftUIConversationFrame,
-        behavior: ChatSwiftUIRefreshBehavior,
         layoutGeneration: UInt64
     ) -> Bool {
         defer {
@@ -55,6 +59,7 @@ final class ChatSwiftUIScrollAnchorPolicy: ObservableObject {
         }
 
         if frame.scrollToBottomRequestGeneration != lastScrollRequestGeneration {
+            resumeFollowing()
             awaitsInitialBottomScroll = false
             hasScrolledToBottomSinceOpen = true
             return true
@@ -67,13 +72,8 @@ final class ChatSwiftUIScrollAnchorPolicy: ObservableObject {
                 return false
             }
             // 首帧可能还没有消息数据，等 rows 就绪后再触底。
-            guard frame.rows.isEmpty == false else { return false }
+            guard frame.hasMessages else { return false }
             awaitsInitialBottomScroll = false
-            hasScrolledToBottomSinceOpen = true
-            return true
-        }
-
-        if frame.lockBottomViewport && hasUserInteractedSinceOpen == false {
             hasScrolledToBottomSinceOpen = true
             return true
         }
@@ -86,16 +86,8 @@ final class ChatSwiftUIScrollAnchorPolicy: ObservableObject {
 
         guard frame.generation != lastContentGeneration else { return false }
 
-        switch behavior {
-        case .stable:
-            let shouldScroll = hasUserInteractedSinceOpen == false
-            hasScrolledToBottomSinceOpen = hasScrolledToBottomSinceOpen || shouldScroll
-            return shouldScroll
-        case .followBottom:
-            hasScrolledToBottomSinceOpen = true
-            return true
-        case .manualFirst:
-            return false
-        }
+        guard !hasUserInteractedSinceOpen else { return false }
+        hasScrolledToBottomSinceOpen = true
+        return true
     }
 }

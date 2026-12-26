@@ -2,7 +2,7 @@ import Foundation
 
 /// 聊天会话模型
 /// 对应一个独立的对话窗口/会话，存储会话配置、AI参数、状态等所有信息
-struct ChatThread: Identifiable, Codable, Equatable, Sendable {
+nonisolated struct ChatThread: Identifiable, Codable, Equatable, Sendable {
     
     // MARK: - 基础属性
     /// 会话唯一ID
@@ -54,6 +54,8 @@ struct ChatThread: Identifiable, Codable, Equatable, Sendable {
     let updatedAt: Date
     /// 服务器端更新时间（用于同步）
     let serverUpdatedAt: Date?
+    let syncSequence: Int64?
+    let clearedThrough: Date?
     
     // MARK: - 计算属性
     
@@ -106,7 +108,9 @@ struct ChatThread: Identifiable, Codable, Equatable, Sendable {
         deletedAt: Date? = nil,
         createdAt: Date = Date(),
         updatedAt: Date = Date(),
-        serverUpdatedAt: Date? = nil
+        serverUpdatedAt: Date? = nil,
+        syncSequence: Int64? = nil,
+        clearedThrough: Date? = nil
     ) {
         self.id = id
         self.memberID = memberID
@@ -129,6 +133,8 @@ struct ChatThread: Identifiable, Codable, Equatable, Sendable {
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.serverUpdatedAt = serverUpdatedAt
+        self.syncSequence = syncSequence
+        self.clearedThrough = clearedThrough
     }
 
 }

@@ -22,13 +22,8 @@ protocol ChatSideEffectSink: Sendable {
 
 /// Serializes all message-block side effects for one AI run.
 ///
-/// The chat UI never receives tool-card mutations directly. Runtime text deltas,
-/// tool rows, and async rich-card results are converted into `ChatRunEvent`s and
-/// written through this actor into the repository. Core Data notifications then
-/// refresh the projected timeline. Because every event targets a stable block ID
-/// and `upsertMessageBlock` ignores stale revisions, a late health card or a
-/// duplicated network callback can only update its own block; it cannot create a
-/// second shadow card or overwrite newer streaming text.
+/// Partial text goes directly to the active row. Tool changes, checkpoints
+/// and final delivery state go through the repository using stable block IDs.
 actor MessageRunActor: ChatSideEffectSink {
     private let repository: any ChatRepository
     private let pushOutbox: (@Sendable () async throws -> Void)?
@@ -38,8 +33,27 @@ actor MessageRunActor: ChatSideEffectSink {
     private var runStates: [UUID: AssistantRunState] = [:]
     private var lastAllocatedRevision: [UUID: Int64] = [:]
     private var writtenPendingPlaceholders: Set<String> = []
-    /// Core Data / SwiftUI 流式快照限制为约 10Hz；工具开始与完成仍立即落库。
-    private let partialFlushIntervalNs: UInt64 = 100_000_000
+    /// 每 42ms 合并界面增量，独立控制写盘频率。
+    private let partialFlushIntervalNs: UInt64 = 42_000_000
+    private var sinks: [UUID: ChatLiveSink] = [:]
+    private var checkpoints: [UUID: [UUID: ChatMessageBlock]] = [:]
+    private var lastWrite: [UUID: ContinuousClock.Instant] = [:]
+
+    private func checkpoint(_ id: UUID) async {
+        guard let pending = checkpoints.removeValue(forKey: id) else { return }
+        lastWrite[id] = .now
+        for block in pending.values {
+            await repository.upsertMessageBlock(clientMessageID: id, block: block, markPendingForSync: false)
+        }
+    }
+
+    private func releaseStream(_ id: UUID) {
+        sinks[id] = nil
+        lastWrite[id] = nil
+        checkpoints[id] = nil
+        partialFlushTasks.removeValue(forKey: id)?.cancel()
+        pendingPartials[id] = nil
+    }
 
     init(
         repository: any ChatRepository,
@@ -71,14 +85,15 @@ actor MessageRunActor: ChatSideEffectSink {
         modelName: String,
         priceTier: Int,
         createdAt: Date = Date()
-    ) async throws {
+    ) async throws -> ChatMessage {
+        sinks[assistantClientMessageID] = ChatRunScope.sink
         runStates[assistantClientMessageID] = AssistantRunState(
             threadID: threadID,
             modelName: modelName,
             priceTier: priceTier,
             createdAt: createdAt
         )
-        _ = try await repository.upsertLocalMessage(
+        return try await repository.upsertLocalMessage(
             ChatMessage(
                 id: assistantClientMessageID,
                 threadID: threadID,
@@ -347,6 +362,7 @@ actor MessageRunActor: ChatSideEffectSink {
             
             // 7. 清理：消息已定稿，移除运行状态，释放内存
             let messagePrefix = assistantClientMessageID.uuidString + ":"
+            releaseStream(assistantClientMessageID)
             runStates.removeValue(forKey: assistantClientMessageID)
             lastAllocatedRevision.removeValue(forKey: assistantClientMessageID)
             writtenPendingPlaceholders = writtenPendingPlaceholders.filter { !$0.hasPrefix(messagePrefix) }
@@ -442,12 +458,11 @@ actor MessageRunActor: ChatSideEffectSink {
         let now = Date()
         let revision = nextRevision(for: assistantClientMessageID)
         var state = runStates[assistantClientMessageID] ?? AssistantRunState(threadID: nil)
+        var changed: [ChatMessageBlock] = []
         let appendedText = state.consumeAnswer(delta.answer)
         if appendedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false {
             let segment = state.currentTextSegment
-            await repository.upsertMessageBlock(
-                clientMessageID: assistantClientMessageID,
-                block: ChatMessageBlock(
+            changed.append(ChatMessageBlock(
                     id: ChatStableBlockID.textSegment(messageID: assistantClientMessageID, index: segment.index),
                     kind: .text,
                     text: segment.text,
@@ -457,16 +472,12 @@ actor MessageRunActor: ChatSideEffectSink {
                     orderKey: segment.orderKey,
                     createdAt: now,
                     updatedAt: now
-                ),
-                markPendingForSync: false
-            )
+            ))
         }
 
         let reasoning = delta.reasoning?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if reasoning.isEmpty == false, state.consumeReasoning(reasoning) {
-            await repository.upsertMessageBlock(
-                clientMessageID: assistantClientMessageID,
-                block: ChatMessageBlock(
+            changed.append(ChatMessageBlock(
                     id: ChatStableBlockID.reasoning(messageID: assistantClientMessageID),
                     kind: .deepThought,
                     text: reasoning,
@@ -482,11 +493,22 @@ actor MessageRunActor: ChatSideEffectSink {
                     orderKey: 900,
                     createdAt: now,
                     updatedAt: now
-                ),
-                markPendingForSync: false
-            )
+            ))
         }
 
+        runStates[assistantClientMessageID] = state
+        let id = assistantClientMessageID
+        if !changed.isEmpty {
+            for block in changed { checkpoints[id, default: [:]][block.id] = block }
+            if let sink = sinks[id] {
+                Task { @MainActor [changed] in sink(changed) }
+            }
+        }
+        if sinks[id] == nil || delta.kind == .tool || lastWrite[id].map({ $0.duration(to: .now) >= .milliseconds(650) }) != false {
+            await checkpoint(id)
+        }
+        guard let latest = runStates[id] else { return }
+        state = latest
         guard delta.kind == .tool,
               let toolCallID = delta.toolCallID?.trimmingCharacters(in: .whitespacesAndNewlines),
               toolCallID.isEmpty == false else {
@@ -662,14 +684,20 @@ actor MessageRunActor: ChatSideEffectSink {
         assistantClientMessageID: UUID
     ) async -> Bool {
         await flushAssistantPartial(assistantClientMessageID: assistantClientMessageID)
+        await checkpoint(assistantClientMessageID)
+        releaseStream(assistantClientMessageID)
         let didAppendNotice = await appendTimelineStatusCard(
             statusCard,
             assistantClientMessageID: assistantClientMessageID
         )
-        guard didAppendNotice else { return false }
+        guard didAppendNotice else {
+            runStates[assistantClientMessageID] = nil
+            lastAllocatedRevision[assistantClientMessageID] = nil
+            return false
+        }
         await repository.updateMessageDeliveryState(
             clientMessageID: assistantClientMessageID,
-            state: .pending
+            state: .failed
         )
 
         await syncMedicalDisclaimerIfNeeded(assistantClientMessageID: assistantClientMessageID)

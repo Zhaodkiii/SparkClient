@@ -56,6 +56,11 @@ nonisolated struct ExternalToolDataSharePayloadBlock: Identifiable, Equatable, C
 }
 
 nonisolated struct ExternalToolDataSharePrompt: Identifiable, Equatable, Codable, Sendable {
+    private enum CodingKeys: String, CodingKey {
+        case id, providerCompany, endpointLine, modelLine, dataLines, payloadBlocks
+        case privacyPolicyURL = "privacyPolicyUrl"
+    }
+
     let id: UUID
     let providerCompany: String
     let endpointLine: String

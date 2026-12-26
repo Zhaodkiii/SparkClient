@@ -31,9 +31,7 @@ extension ChatMessageBlock {
             // 2. 图片画廊（多图展示）
         case .imageGallery(let attachments):
             ChatImageGalleryBlockView(
-                images: ChatImagePayloadBuilder.imagePayloads(
-                    from: imageGalleryMessage(attachments, base: context.message)
-                ),
+                images: ChatImagePayloadBuilder.imagePayloads(from: attachments),
                 fileTransferService: context.fileTransferService,
                 style: context.message.role == .user ? .user : .assistant
             )
@@ -44,8 +42,7 @@ extension ChatMessageBlock {
                 text: card.reasoningContent ?? "",
                 timeText: formatDeepThoughtDuration(card.reasoningDurationMs),
                 isStreaming: context.message.deliveryState == .sending, // 是否正在流式输出
-                isLastAssistantMessage: context.isLastAssistantMessage,
-                onHeightChangingUpdate: context.onHeightChangingUpdate
+                isLastAssistantMessage: context.isLastAssistantMessage
             )
             .id(id)
             
@@ -236,11 +233,10 @@ extension ChatMessageBlock {
                         .font(.system(.body, design: .monospaced))
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
-                    // 普通模式：Markdown渲染
-                    Markdown(text)
-                        .markdownTheme(.chatBubble(
-                            foreground: context.message.role == .user ? .white : .primary
-                        ))
+                    ChatReplyText(
+                        text: text, isUser: context.message.role == .user,
+                        streaming: context.message.deliveryState == .sending
+                    ).equatable()
                 }
             }
             
@@ -254,7 +250,7 @@ extension ChatMessageBlock {
                         context.onTaskCardOpen(selectedCard, context.message)
                     },
                     onAction: context.onTaskCardAction,
-                    isLoading: context.taskCardLoadingIDs.contains(card.id)
+                    isLoading: context.message.deliveryState == .sending || context.taskCardLoadingIDs.contains(card.id)
                 )
             }
 
@@ -277,11 +273,7 @@ extension ChatMessageBlock {
             ChatMedicalRiskNoticeCardView(payload: payload)
 
         case .medicalDisclaimerCard(let payload):
-            if context.message.deliveryState == .sending {
-                EmptyView()
-            } else {
-                ChatMedicalDisclaimerCardView(payload: payload)
-            }
+            ChatMedicalDisclaimerCardView(payload: payload)
 
             // 20. 新会话首条系统引导卡片（健康数据滑块 + 科普问题）
         case .chatGuideCard(let payload):
@@ -298,27 +290,6 @@ extension ChatMessageBlock {
         }
     }
     
-    /// 工具方法：生成只包含附件的空内容消息（用于图片组件）
-    /// - Parameters:
-    ///   - attachments: 附件列表
-    ///   - base: 原始消息
-    /// - Returns: 只带附件的新消息
-    private func imageGalleryMessage(_ attachments: [ChatAttachment], base: ChatMessage) -> ChatMessage {
-        let galleryBlock = ChatMessageBlock(
-            kind: .imageGallery,
-            attachments: attachments,
-            createdAt: base.createdAt,
-            updatedAt: Date()
-        )
-        return ChatMessage(
-            threadID: base.threadID,
-            role: base.role,
-            blocks: [galleryBlock],
-            deliveryState: base.deliveryState,
-            modelName: base.modelName
-        )
-    }
-
     /// 工具是否完成只看该 Block 的状态，不用整条消息的 deliveryState 推断。
     private var shouldShowToolResultContent: Bool {
         switch status {
@@ -406,5 +377,34 @@ private struct ChatPendingPresentationBlockView: View {
         .padding(.vertical, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityLabel(title)
+    }
+}
+
+/// Reuse completed paragraphs while the last one grows. Fenced blocks may
+/// contain blank lines, so keep those documents intact.
+private struct ChatReplyText: View, Equatable {
+    let text: String
+    let isUser: Bool
+    let streaming: Bool
+
+    var body: some View {
+        if streaming, text.utf8.count > 768, !text.contains("```"), !text.contains("~~~"),
+           let split = text.range(of: "\n\n", options: .backwards) {
+            VStack(alignment: .leading, spacing: 8) {
+                ChatMarkdownParagraphs(text: String(text[..<split.lowerBound]), isUser: isUser).equatable()
+                ChatMarkdownParagraphs(text: String(text[split.upperBound...]), isUser: isUser).equatable()
+            }
+        } else {
+            ChatMarkdownParagraphs(text: text, isUser: isUser).equatable()
+        }
+    }
+}
+
+private struct ChatMarkdownParagraphs: View, Equatable {
+    let text: String
+    let isUser: Bool
+
+    var body: some View {
+        Markdown(text).markdownTheme(.chatBubble(foreground: isUser ? .white : .primary))
     }
 }

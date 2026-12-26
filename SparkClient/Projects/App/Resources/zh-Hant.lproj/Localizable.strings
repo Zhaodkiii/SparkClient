@@ -1,3 +1,13 @@
+"onboarding.action.enter" = "進入 Spark";
+"onboarding.start.title" = "一切就緒";
+"onboarding.start.subtitle" = "已建立成員檔案";
+"onboarding.start.members.title" = "家庭健康檔案";
+"onboarding.start.members.subtitle" = "分別管理自己和家人的健康資料";
+"onboarding.start.reports.title" = "AI 報告解讀";
+"onboarding.start.reports.subtitle" = "上傳報告，查看關鍵指標與異常提醒";
+"onboarding.start.medication.title" = "用藥紀錄";
+"onboarding.start.medication.subtitle" = "拍攝藥盒，辨識藥品並記錄用藥";
+
 "ai_settings.row.tool_consent" = "授權管理";
 "ai_settings.row.tool_consent.subtitle" = "管理工具結果傳送給 AI 前的確認策略";
 "ai_settings.tool_consent.mode.always_deny" = "永久拒絕";
@@ -308,3 +318,50 @@
 "settings.subscription.syncing" = "權益同步中…";
 "settings.subscription.sync_pending" = "權益同步將在網路恢復後自動重試。";
 "settings.subscription.binding_required" = "正在連線購買服務，請稍後再試。";
+"chat.task.generated" = "AI 產生";
+"chat.progress.thinking" = "正在思考…";
+"chat.progress.tools" = "正在使用工具…";
+"chat.progress.reply" = "正在回覆…";
+"chat.progress.complete" = "已完成";
+"chat.progress.failed" = "未完成";
+"chat.progress.count" = "%d 次呼叫";
+"chat.route.driving" = "開車";
+"chat.route.transit" = "大眾運輸";
+"chat.tool_preview.technical" = "查看呼叫參數與輸出";
+"chat.step.visualization.title" = "步數資料";
+"chat.energy.visualization.title" = "能量資料";
+"chat.nutrition_read.visualization.title" = "營養資料";
+"chat.step.daily_trend.title" = "每日步數趨勢";
+"chat.step.daily_comparison.title" = "每日步數比較";
+"chat.energy.daily_trend.title" = "每日能量趨勢";
+"chat.energy.daily_comparison.title" = "每日能量比較";
+"chat.health_metric.more_hours_format" = "還有 %d 個時段";
+"chat.nutrition_read.total" = "合計";
+"chat.healthkit.write.attribution" = "確認後可透過 Apple HealthKit 將資料寫入 iPhone 的「健康」App。";
+"chat.nutrition_read.read_only_hint" = "此卡片只顯示已讀取的營養資料。AI 產生的營養卡片可在確認後寫入「健康」App。";
+"medical_record.medicine_box.title" = "藥箱";
+"ai_settings.weather.preview.source_format" = "天氣資料來源：%@";
+
+"task.field.unspecified" = "未指定";
+
+"task.field.duration_minutes" = "%d 分鐘";
+
+"task.exercise_type.walking" = "步行";
+
+"task.exercise_type.running" = "跑步";
+
+"task.exercise_type.cycling" = "騎行";
+
+"task.exercise_type.stretching" = "伸展";
+
+"task.preview.unavailable" = "此任務卡已更新，請返回對話查看。";
+
+"task.detail.load_failed" = "暫時無法讀取任務，請檢查網路或成員存取權限。";
+
+"task.field.start_time" = "開始時間";
+
+"task.field.due_time" = "截止時間";
+
+"task.field.source" = "來源";
+
+"task.time.unspecified" = "未設定時間";

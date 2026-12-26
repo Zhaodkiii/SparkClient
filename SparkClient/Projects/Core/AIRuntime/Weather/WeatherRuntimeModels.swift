@@ -110,6 +110,11 @@ nonisolated enum WeatherEndpointNormalizer {
 }
 
 nonisolated struct WeatherRuntimeConfigRevision: Codable, Equatable, Sendable {
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion, localRevision, updatedAt, preferencesHash
+        case activeWeatherKeyID = "activeWeatherKeyId"
+    }
+
     nonisolated static let schemaVersion = 1
 
     var schemaVersion: Int
@@ -164,6 +169,13 @@ struct GeocodeResult: Codable, Equatable, Sendable {
 }
 
 nonisolated struct WeatherResult: Codable, Equatable, Sendable {
+    private enum CodingKeys: String, CodingKey {
+        case providerName, locationName, latitude, longitude, timeRange, observedAt, temperatureC, feelsLikeC
+        case condition, humidityPercent, windDirectionDeg, precipitationProbabilityPercent, revision
+        case legalPageURL = "legalPageUrl"
+        case windSpeedMS = "windSpeedMs"
+    }
+
     var providerName: String
     var locationName: String
     var latitude: Double

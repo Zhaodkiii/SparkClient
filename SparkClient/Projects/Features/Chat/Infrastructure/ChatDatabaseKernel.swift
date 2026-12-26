@@ -1,21 +1,41 @@
 import CoreData
 import Foundation
 
-/// 聊天域单一数据库入口：串行化所有 Core Data 访问，并在写成功后广播 ``Notification/Name/sparkChatDatabaseDidChange``。
-/// 对齐 Signal `SDSDatabaseStorage` 的「单写队列 + 显式事务边界」思路（引擎仍为 Core Data）。
+/// Account-scoped Core Data reads and serialized write transactions.
 actor ChatDatabaseKernel {
     private let stack: CoreDataStack
     private let snapshotStore: SessionSnapshotStore
-    private let logger: Logger
+    private let commits: ChatCommitFeed
 
     init(
         coreDataStack: CoreDataStack,
         snapshotStore: SessionSnapshotStore = SessionSnapshotStore(),
-        logger: Logger = ConsoleLogger()
+        commits: ChatCommitFeed = ChatCommitFeed()
     ) {
         self.stack = coreDataStack
         self.snapshotStore = snapshotStore
-        self.logger = logger
+        self.commits = commits
+    }
+
+    // Actor isolation alone does not serialize independent Core Data contexts across awaits.
+    // Hand the write lease directly to the next writer, including on rollback.
+    private var writing = false
+    private var writers: [CheckedContinuation<Void, Never>] = []
+
+    private func acquireWriter() async {
+        if !writing {
+            writing = true
+            return
+        }
+        await withCheckedContinuation { writers.append($0) }
+    }
+
+    private func releaseWriter() {
+        if writers.isEmpty {
+            writing = false
+        } else {
+            writers.removeFirst().resume()
+        }
     }
 
     private func currentAccountID() async -> Int64? {
@@ -27,39 +47,31 @@ actor ChatDatabaseKernel {
         _ work: @Sendable @escaping (NSManagedObjectContext, Int64?) throws -> T
     ) async throws -> T {
         let accountID = await currentAccountID()
-        return try await stack.performBackgroundTask { context in
+        let result = try await stack.performBackgroundTask { context in
             try work(context, accountID)
         }
+        guard accountID == (await currentAccountID()) else { throw ChatStorageError.staleAccount }
+        return result
     }
 
-    /// 写入路径；未登录时抛出 ``ChatDatabaseKernelError/notAuthenticated``。
     func write<T: Sendable>(
-        postChangeNotification: Bool = true,
         _ work: @Sendable @escaping (NSManagedObjectContext, Int64) throws -> T
     ) async throws -> T {
         guard let accountID = await currentAccountID() else {
             throw ChatDatabaseKernelError.notAuthenticated
         }
+        await acquireWriter()
+        defer { releaseWriter() }
+        guard accountID == (await currentAccountID()) else { throw ChatStorageError.staleAccount }
         let value = try await stack.performBackgroundTask { context in
             try work(context, accountID)
         }
-        if postChangeNotification {
-            await self.postChangeNotification()
-        }
+        guard accountID == (await currentAccountID()) else { throw ChatStorageError.staleAccount }
         return value
     }
 
-    /// 写入但不在末尾发通知（用于同一逻辑链内多次写，由最外层统一 `post`）。
-    func writeWithoutNotification<T: Sendable>(
-        _ work: @Sendable @escaping (NSManagedObjectContext, Int64) throws -> T
-    ) async throws -> T {
-        try await write(postChangeNotification: false, work)
-    }
-
-    func postChangeNotification(_ event: ChatConversationChangeEvent? = nil) async {
-        await MainActor.run {
-            NotificationCenter.default.post(name: .sparkChatDatabaseDidChange, object: event)
-        }
+    func postChangeNotification(_ event: ChatConversationChangeEvent? = nil) {
+        commits.publish(event ?? .genericThreadsChanged)
     }
 }
 

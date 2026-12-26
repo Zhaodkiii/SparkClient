@@ -231,7 +231,6 @@ final class RecentActiveChatThreadSelectorTests: XCTestCase {
             thread: thread,
             latestMessagePreview: "",
             latestMessageAt: latestMessageAt,
-            unreadCount: 0,
             latestListImageAttachment: nil,
             hasUserMessage: hasUserMessage
         )

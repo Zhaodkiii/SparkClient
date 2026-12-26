@@ -55,10 +55,6 @@ struct MainTabRouteDestinationBuilder {
                 autoSmallTaskCoordinator: chatAutoSmallTaskCoordinator,
                 guideHomeDestinationBuilder: guideHomeDestinationBuilder
             )
-            .task(id: threadID) {
-                await chatListViewModel.selectAndPrepare(threadID: threadID)
-                await chatDetailViewModel.loadMessagesIfNeeded(for: threadID, lockBottomViewport: true)
-            }
         case .automaticChatThread(let threadID):
             ChatView(
                 threadID: threadID,
@@ -77,10 +73,6 @@ struct MainTabRouteDestinationBuilder {
                     routeStore.closeAutomaticChatAndReturnHome()
                 }
             )
-            .task(id: threadID) {
-                await chatListViewModel.selectAndPrepare(threadID: threadID)
-                await chatDetailViewModel.loadMessagesIfNeeded(for: threadID, lockBottomViewport: true)
-            }
         /// AI 设置页面
         case .aiSettings:
             AISettingsView(viewModel: aiSettingsViewModel)

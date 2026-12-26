@@ -109,14 +109,12 @@ struct NotificationAssemblyProduct {
 
 /// 聊天领域装配产物。
 struct ChatAssemblyProduct {
-    let chatRepository: CoreDataChatRepository
+    let chatRepository: CoreDataChatStore
+    let commits: ChatCommitFeed
     let messageRunActor: MessageRunActor
     let toolHub: ToolHub
     let toolInteractionCoordinator: ToolInteractionCoordinator
     let chatOrchestrator: ChatOrchestrator
-    let chatQueryService: ChatQueryService
-    let loadChatThreadsUseCase: LoadChatThreadsUseCase
-    let loadChatMessagesUseCase: LoadChatMessagesUseCase
     let createThreadUseCase: CreateThreadUseCase
     let retryFailedMessageUseCase: RetryFailedMessageUseCase
     let updateChatMessageBlocksUseCase: UpdateChatMessageBlocksUseCase
@@ -554,8 +552,8 @@ extension ChatAssembly {
         logger: Logger
     ) -> ChatAssemblyProduct {
         logger.info("ChatAssembly 装配聊天核心", module: .general)
-        let chatRepository = CoreDataChatRepository(coreDataStack: coreDataStack, logger: logger)
-        let chatOutboxStore = ChatOutboxStore(repository: chatRepository)
+        let commits = ChatCommitFeed()
+        let chatRepository = CoreDataChatStore(coreDataStack: coreDataStack, logger: logger, commits: commits)
         let chatRealtimeClient = ChatRealtimeSyncClient(
             tokenProvider: backend.tokenProvider(),
             baseURL: backend.baseURL,
@@ -563,15 +561,13 @@ extension ChatAssembly {
         )
         let chatSyncEngine = ChatSyncEngine(
             repository: chatRepository,
-            outboxStore: chatOutboxStore,
             remoteAPI: backend.chat,
             realtimeClient: chatRealtimeClient,
-            mergePolicy: ChatMergePolicy(),
             logger: logger
         )
         let messageRunActor = MessageRunActor(
             repository: chatRepository,
-            pushOutbox: { try await chatSyncEngine.pushOutboxOnly() },
+            pushOutbox: { try await chatSyncEngine.syncNow() },
             logger: logger
         )
         let toolAuditStore = ToolAuditStore()
@@ -604,7 +600,8 @@ extension ChatAssembly {
         )
         let chatSyncSupervisor = ChatSyncSupervisor(
             syncEngine: chatSyncEngine,
-            attachmentPipeline: chatAttachmentPipeline
+            attachmentPipeline: chatAttachmentPipeline,
+            commits: commits
         )
         let chatOrchestrator = ChatOrchestrator(
             runtimeService: ai.aiRuntimeService,
@@ -612,7 +609,6 @@ extension ChatAssembly {
             fileCacheManager: infrastructure.fileCacheManager,
             logger: logger
         )
-        let chatQueryService = ChatQueryService(repository: chatRepository)
         let updateChatMessageBlocksUseCase = UpdateChatMessageBlocksUseCase(repository: chatRepository)
         let sendChatMessageUseCase = SendChatMessageUseCase(
             repository: chatRepository,
@@ -629,13 +625,11 @@ extension ChatAssembly {
         )
         return ChatAssemblyProduct(
             chatRepository: chatRepository,
+            commits: commits,
             messageRunActor: messageRunActor,
             toolHub: toolHub,
             toolInteractionCoordinator: toolInteractionCoordinator,
             chatOrchestrator: chatOrchestrator,
-            chatQueryService: chatQueryService,
-            loadChatThreadsUseCase: LoadChatThreadsUseCase(queryService: chatQueryService),
-            loadChatMessagesUseCase: LoadChatMessagesUseCase(queryService: chatQueryService),
             createThreadUseCase: CreateThreadUseCase(
                 repository: chatRepository,
                 aiConfigCenter: ai.aiConfigCenter,

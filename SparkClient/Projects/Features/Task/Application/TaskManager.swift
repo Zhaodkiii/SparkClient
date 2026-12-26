@@ -68,6 +68,23 @@ final class TaskManager: ObservableObject {
         tasks.first { $0.id == id }
     }
 
+    /// A chat deep link may arrive before the task list has ever been opened.
+    func loadLinkedTask(id: Int, memberID: Int?) async -> HealthTask? {
+        if let cached = task(for: id) { return cached }
+        let owner = accountID
+        guard let taskService else { return nil }
+        do {
+            let results = try await taskService.fetchTasks(memberID: memberID, since: nil, taskID: id)
+            // Older servers ignore task_id. Do not replace the current member's list.
+            guard owner == accountID, !Task.isCancelled, let match = results.first(where: { $0.id == id }) else { return nil }
+            if let cached = task(for: id) { return cached }
+            merge(tasks: [match])
+            return match
+        } catch {
+            return nil
+        }
+    }
+
     func executions(for taskID: Int) -> [TaskExecutionRecord] {
         executionsByTaskID[taskID] ?? []
     }

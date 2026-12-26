@@ -129,6 +129,52 @@ struct TaskIntentExtraction: Codable {
         confidence = try c.decodeIfPresent(Double.self, forKey: .key("confidence")) ?? 0
     }
 
+    func supportedTaskType(explicit: String?) -> HealthTask.TaskType? {
+        let override = explicit?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        switch (override.isEmpty ? taskType : override).lowercased() {
+        case "medical": return .medical
+        case "exercise": return .exercise
+        case "diet": return .diet
+        default: return nil
+        }
+    }
+
+    // A count of steps or repetitions is neither minutes nor energy.
+    var durationMinutes: Int? { amount(unit: #"分钟|分鐘|分(?!钟|鐘)|minutes?\b|mins?\b"#) }
+    var calories: Int? { amount(unit: #"千卡|大卡|kcal\b"#) }
+
+    private func amount(unit: String) -> Int? {
+        let pattern = #"(?<![0-9.,\-])([0-9]+)\s*(?:"# + unit + ")"
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
+              let match = regex.firstMatch(in: intensityOrValue, range: NSRange(intensityOrValue.startIndex..., in: intensityOrValue)),
+              let range = Range(match.range(at: 1), in: intensityOrValue),
+              let number = Int(intensityOrValue[range]), number > 0, number <= Int32.max else { return nil }
+        return number
+    }
+
+    var exerciseIntensity: String {
+        switch intensityOrValue.lowercased() {
+        case "low", "低强度", "低強度": return "low"
+        case "medium", "moderate", "中等强度", "中等強度": return "medium"
+        case "high", "高强度", "高強度": return "high"
+        default: return "unspecified"
+        }
+    }
+
+    var mealType: String {
+        let text = (targetMetric + " " + action).lowercased()
+        let matches = [("breakfast", "早餐"), ("lunch", "午餐"), ("dinner", "晚餐"), ("snack", "加餐")]
+            .filter { text.contains($0.0) || text.contains($0.1) }
+        return matches.count == 1 ? matches[0].0 : "unspecified"
+    }
+
+    var previewTitle: String? {
+        let subject = action.isEmpty ? targetMetric : action
+        guard !subject.isEmpty else { return nil }
+        guard !intensityOrValue.isEmpty, !subject.contains(intensityOrValue) else { return subject }
+        return subject + " " + intensityOrValue
+    }
+
     func normalized() -> TaskIntentExtraction {
         TaskIntentExtraction(
             taskType: taskType.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -160,9 +206,9 @@ struct TaskIntentExtraction: Codable {
     static func ruleBased(from input: String) -> TaskIntentExtraction {
         let text = input.lowercased()
         let type: String
-        if text.contains("血糖") || text.contains("血压") || text.contains("服药") || text.contains("复诊") {
+        if text.contains("体检") || text.contains("血糖") || text.contains("血压") || text.contains("服药") || text.contains("复诊") {
             type = "medical"
-        } else if text.contains("步") || text.contains("运动") || text.contains("跑步") || text.contains("walk") {
+        } else if text.contains("步行") || text.contains("散步") || text.contains("步数") || text.contains("运动") || text.contains("跑步") || text.contains("walk") {
             type = "exercise"
         } else if text.contains("饮食") || text.contains("热量") || text.contains("减脂") || text.contains("diet") {
             type = "diet"

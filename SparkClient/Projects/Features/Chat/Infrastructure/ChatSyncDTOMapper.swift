@@ -24,7 +24,9 @@ enum ChatSyncEngineDTOMapper: Sendable {
             deletedAt: remote.deletedAt,
             createdAt: remote.updatedAt,
             updatedAt: remote.updatedAt,
-            serverUpdatedAt: remote.serverUpdatedAt
+            serverUpdatedAt: remote.serverUpdatedAt,
+            syncSequence: remote.syncSeq,
+            clearedThrough: remote.clearedThrough
         )
     }
 
@@ -37,6 +39,7 @@ enum ChatSyncEngineDTOMapper: Sendable {
         }
 
         return ChatMessage(
+            id: remote.clientMessageId,
             threadID: remote.threadId,
             role: role,
             blocks: remote.blocks,
@@ -46,7 +49,8 @@ enum ChatSyncEngineDTOMapper: Sendable {
             createdAt: remote.createdAt,
             serverUpdatedAt: remote.serverUpdatedAt,
             isTombstone: remote.tombstone,
-            modelName: remote.modelName
+            modelName: remote.modelName,
+            syncSequence: remote.syncSeq
         )
     }
 }

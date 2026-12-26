@@ -1,6 +1,12 @@
 import Foundation
 
 nonisolated struct PendingMemberToolCard: Codable, Equatable, Identifiable, Sendable {
+    private enum CodingKeys: String, CodingKey {
+        case id, toolName, arguments, resumeMessages, reason, status, resultText, createdAt, updatedAt
+        case toolCallID = "toolCallId"
+        case selectedMemberID = "selectedMemberId"
+    }
+
     enum Status: String, Codable, Sendable {
         case pending
         case running

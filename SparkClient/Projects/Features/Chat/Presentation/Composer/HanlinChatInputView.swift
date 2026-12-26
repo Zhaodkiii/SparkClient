@@ -167,9 +167,9 @@ struct HanlinChatInputView: View {
                             text: draftBinding,
                             measuredHeight: $inputHeight,
                             minimumHeight: 52,
-                            maximumHeight: 160,
-                            isSending: stateStore.isSending
+                            maximumHeight: 160
                         )
+                        .id(threadID)
                         .frame(height: inputHeight)
                     }
                     .padding(.leading, 12)
@@ -183,7 +183,7 @@ struct HanlinChatInputView: View {
                             .foregroundStyle(Color(.systemGray))
                             .padding(.trailing, 3)
                     }
-                    .disabled(stateStore.isSending)
+                    .disabled(stateStore.isGenerating(in: threadID))
 #endif
 
                 }
@@ -262,12 +262,12 @@ struct HanlinChatInputView: View {
                 .animation(.spring(response: 0.5), value: attachmentMenuOpen)
         }
         .buttonStyle(.plain)
-        .disabled(stateStore.isSending || composerDraft.attachments.count > 4)
+        .disabled(stateStore.isGenerating(in: threadID) || composerDraft.attachments.count > 4)
         .accessibilityLabel(L10n.text("chat.attachments.button"))
     }
 
     private var plusForeground: Color {
-        if stateStore.isSending || composerDraft.attachments.count > 4 {
+        if stateStore.isGenerating(in: threadID) || composerDraft.attachments.count > 4 {
             return Color(.systemGray)
         }
         if attachmentMenuOpen {
@@ -278,7 +278,7 @@ struct HanlinChatInputView: View {
 
     private var trailingSendControl: some View {
         Group {
-            if stateStore.isSending {
+            if stateStore.isGenerating(in: threadID) {
                 Button(action: onCancel) {
                     Image(systemName: "stop.circle.fill")
                         .resizable()
@@ -509,18 +509,18 @@ private struct HanlinChatTextView: View {
     @Binding var measuredHeight: CGFloat
     let minimumHeight: CGFloat
     let maximumHeight: CGFloat
-    let isSending: Bool
 
     @State private var inputExpandedSheet = false
     @State private var reachedScrollThreshold = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            HanlinChatTextUIKitView(
+            ChatComposerTextView(
                 text: $text,
                 measuredHeight: $measuredHeight,
                 minimumHeight: minimumHeight,
                 maximumHeight: maximumHeight,
+                textInset: 8,
                 onScrollThresholdChange: { reachedThreshold in
                     if reachedScrollThreshold != reachedThreshold {
                         reachedScrollThreshold = reachedThreshold
@@ -537,7 +537,6 @@ private struct HanlinChatTextView: View {
                         .foregroundStyle(Color(.systemGray))
                         .padding(.trailing, 12)
                 }
-                .disabled(isSending)
                 .padding(.top)
             }
                 
@@ -548,81 +547,6 @@ private struct HanlinChatTextView: View {
                 isPresented: $inputExpandedSheet
             )
             .sparkInputPresentationChromeIfAvailable()
-        }
-    }
-}
-
-private struct HanlinChatTextUIKitView: UIViewRepresentable {
-    @Binding var text: String
-    @Binding var measuredHeight: CGFloat
-    let minimumHeight: CGFloat
-    let maximumHeight: CGFloat
-    let onScrollThresholdChange: (Bool) -> Void
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(self)
-    }
-
-    func makeUIView(context: Context) -> UITextView {
-        let textView = UITextView()
-        textView.delegate = context.coordinator
-        textView.backgroundColor = .clear
-        textView.isScrollEnabled = false
-        textView.showsVerticalScrollIndicator = true
-        textView.font = UIFont.preferredFont(forTextStyle: .body)
-        textView.textContainerInset = UIEdgeInsets(top: 8, left: 0, bottom: 8, right: 0)
-        textView.textContainer.lineFragmentPadding = 0
-        textView.textContainer.lineBreakMode = .byCharWrapping
-        textView.textContainer.widthTracksTextView = true
-        textView.textContainer.maximumNumberOfLines = 0
-        textView.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        textView.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        return textView
-    }
-
-    func updateUIView(_ uiView: UITextView, context: Context) {
-        // CHAT-000035：ChatView 在详情页内切换 Thread 时 SwiftUI 可能复用
-        // UITextView/Coordinator；必须先把当前 Thread 的 Binding 同步给代理，
-        // 否则输入会继续写入旧 Thread，并被当前 Thread 的草稿回刷覆盖。
-        context.coordinator.parent = self
-        if uiView.text != text {
-            uiView.text = text
-        }
-        recalculateHeight(for: uiView)
-    }
-
-    private func recalculateHeight(for textView: UITextView) {
-        let fittingSize = CGSize(width: max(textView.bounds.width, 1), height: .greatestFiniteMagnitude)
-        let measured = textView.sizeThatFits(fittingSize).height
-        let nextHeight = min(max(measured, minimumHeight), maximumHeight)
-        let shouldScroll = measured > maximumHeight
-
-        if textView.isScrollEnabled != shouldScroll {
-            textView.isScrollEnabled = shouldScroll
-        }
-        DispatchQueue.main.async {
-            onScrollThresholdChange(shouldScroll)
-        }
-        if shouldScroll == false && textView.contentOffset != .zero {
-            textView.setContentOffset(.zero, animated: false)
-        }
-        if abs(measuredHeight - nextHeight) > 0.5 {
-            DispatchQueue.main.async {
-                measuredHeight = nextHeight
-            }
-        }
-    }
-
-    final class Coordinator: NSObject, UITextViewDelegate {
-        var parent: HanlinChatTextUIKitView
-
-        init(_ parent: HanlinChatTextUIKitView) {
-            self.parent = parent
-        }
-
-        func textViewDidChange(_ textView: UITextView) {
-            parent.text = textView.text
-            parent.recalculateHeight(for: textView)
         }
     }
 }

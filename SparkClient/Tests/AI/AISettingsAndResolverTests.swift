@@ -239,11 +239,6 @@ final class AISettingsAndResolverTests: XCTestCase {
         XCTAssertNil(flags.selectedChatModelName)
     }
 
-    func testChatConversationUIDefaultsToSwiftUINewArchitecture() {
-        XCTAssertEqual(ChatConversationUIPreferences.fallback.architecture, .swiftUI)
-        XCTAssertEqual(ChatConversationUIPreferences.fallback.swiftUIRefreshBehavior, .stable)
-    }
-
     func testChatConversationAppearanceDefaultsToolResultCardsIntoBody() {
         XCTAssertEqual(ChatConversationAppearancePreferences.fallback.cardStyle, .bodyFocused)
         XCTAssertTrue(ChatConversationAppearancePreferences.fallback.separatesToolPresentationsInBodyFocused)

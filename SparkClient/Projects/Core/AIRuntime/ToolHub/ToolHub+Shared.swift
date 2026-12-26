@@ -430,11 +430,10 @@ extension ToolHub {
     func findSimilarTasks(
         existing: [HealthTask],
         extracted: TaskIntentExtraction,
-        taskTypeOverride: HealthTask.TaskType? = nil,
+        type: HealthTask.TaskType,
         businessType: String = "",
         businessID: String = ""
     ) -> [HealthTask] {
-        let type = taskTypeOverride ?? mapTaskType(extracted.taskType)
         let normalizedBusinessType = businessType.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let normalizedBusinessID = businessID.trimmingCharacters(in: .whitespacesAndNewlines)
         if normalizedBusinessType.isEmpty == false && normalizedBusinessID.isEmpty == false {
@@ -462,62 +461,6 @@ extension ToolHub {
     }
 
 
-    func makeTaskTitle(extracted: TaskIntentExtraction, type: HealthTask.TaskType) -> String {
-        if extracted.targetMetric.isEmpty == false {
-            return extracted.targetMetric
-        }
-        switch type {
-        case .medical: return "健康指标任务"
-        case .exercise: return "运动任务"
-        case .diet: return "饮食任务"
-        }
-    }
-
-
-    func makeTaskDescription(extracted: TaskIntentExtraction, type: HealthTask.TaskType) -> String {
-        let action = extracted.action.isEmpty ? defaultAction(for: type) : extracted.action
-        let metric = extracted.targetMetric.isEmpty ? defaultMetric(for: type) : extracted.targetMetric
-        let intensity = extracted.intensityOrValue.isEmpty ? defaultIntensity(for: type) : extracted.intensityOrValue
-        let frequency = extracted.timeInfo.frequency.isEmpty ? defaultFrequency(for: type) : extracted.timeInfo.frequency
-        return "目标：\(metric)\n动作：\(action)\n计划：\(frequency)\n强度：\(intensity)"
-    }
-
-
-    func defaultMetric(for type: HealthTask.TaskType) -> String {
-        switch type {
-        case .medical: return "健康指标稳定"
-        case .exercise: return "活动量提升"
-        case .diet: return "饮食控制"
-        }
-    }
-
-
-    func defaultAction(for type: HealthTask.TaskType) -> String {
-        switch type {
-        case .medical: return "定时监测"
-        case .exercise: return "中等强度运动"
-        case .diet: return "控制高糖高脂摄入"
-        }
-    }
-
-
-    func defaultIntensity(for type: HealthTask.TaskType) -> String {
-        switch type {
-        case .medical: return "每天 2 次"
-        case .exercise: return "30 分钟"
-        case .diet: return "每日热量控制"
-        }
-    }
-
-
-    func defaultFrequency(for type: HealthTask.TaskType) -> String {
-        switch type {
-        case .medical, .exercise, .diet:
-            return "daily"
-        }
-    }
-
-
     func resolveDueDate(startAt: Date, repeatType: HealthTask.RepeatType) -> Date? {
         switch repeatType {
         case .none:
@@ -527,28 +470,6 @@ extension ToolHub {
         case .weekly:
             return Calendar.current.date(byAdding: .day, value: 7, to: startAt)
         }
-    }
-
-
-    func mapTaskType(_ value: String) -> HealthTask.TaskType {
-        switch value.lowercased() {
-        case "medical": return .medical
-        case "exercise": return .exercise
-        case "diet": return .diet
-        default: return .medical
-        }
-    }
-
-    func resolveRequestedTaskType(
-        explicitTaskType: String?,
-        businessType: String,
-        extracted: TaskIntentExtraction
-    ) -> HealthTask.TaskType {
-        if let explicitTaskType,
-           explicitTaskType.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false {
-            return mapTaskType(explicitTaskType)
-        }
-        return mapTaskType(extracted.taskType)
     }
 
 
@@ -618,15 +539,15 @@ extension ToolHub {
         dueAt: Date?,
         repeatType: HealthTask.RepeatType,
         priority: HealthTask.Priority,
-        title: String? = nil,
-        description: String? = nil,
+        title: String,
+        description: String,
         businessType: String = "ai_task_generation",
         businessID: String = ""
     ) -> [String: String] {
         var base: [String: Any] = [
             "creator_id": "current_user",
-            "title": title ?? makeTaskTitle(extracted: extracted, type: type),
-            "description": description ?? makeTaskDescription(extracted: extracted, type: type),
+            "title": title,
+            "description": description,
             "type": type.rawValue,
             "status": HealthTask.TaskStatus.pending.rawValue,
             "repeat_type": repeatType.rawValue,
@@ -648,24 +569,24 @@ extension ToolHub {
         case .medical:
             payload["task_medical"] = jsonString(from: [
                 "medical_task_type": extracted.targetMetric.isEmpty ? "health_monitoring" : extracted.targetMetric,
-                "description": extracted.action.isEmpty ? defaultAction(for: .medical) : extracted.action,
+                "description": extracted.action.isEmpty ? title : extracted.action,
                 "reminder_time": reminder
             ]) ?? "{}"
         case .exercise:
-            let durationMin = parseIntValue(extracted.intensityOrValue) ?? 30
+            let durationMin = extracted.durationMinutes ?? 0
             payload["task_exercise"] = jsonString(from: [
-                "exercise_type": extracted.action.isEmpty ? defaultAction(for: .exercise) : extracted.action,
+                "exercise_type": extracted.action.isEmpty ? title : extracted.action,
                 "duration_min": durationMin,
-                "intensity": "medium",
-                "description": extracted.targetMetric.isEmpty ? defaultMetric(for: .exercise) : extracted.targetMetric
+                "intensity": extracted.exerciseIntensity,
+                "description": extracted.targetMetric.isEmpty ? description : extracted.targetMetric
             ]) ?? "{}"
         case .diet:
-            let calorieTarget = parseIntValue(extracted.intensityOrValue) ?? 1800
+            let calorieTarget = extracted.calories ?? 0
             payload["task_diet"] = jsonString(from: [
-                "meal_type": "dinner",
+                "meal_type": extracted.mealType,
                 "calorie_target": calorieTarget,
-                "description": extracted.action.isEmpty ? defaultAction(for: .diet) : extracted.action,
-                "food_recommend": extracted.targetMetric.isEmpty ? defaultMetric(for: .diet) : extracted.targetMetric,
+                "description": extracted.action.isEmpty ? title : extracted.action,
+                "food_recommend": extracted.targetMetric.isEmpty ? description : extracted.targetMetric,
                 "reminder_time": reminder
             ]) ?? "{}"
         }

@@ -12,17 +12,11 @@ final class ChatDetailViewModel: ObservableObject, ChatInlineToolInteractionCard
     private let stateStore: ChatStateStore
     private let memberContextStore: MemberContextStore
     private let chatRepository: any ChatRepository
-    private let loadChatThreadsUseCase: LoadChatThreadsUseCase
-    private let loadChatMessagesUseCase: LoadChatMessagesUseCase
-    private let sendMessageUseCase: SendChatMessageUseCase
     private let medicalQueryAPI: SparkMedicalQueryAPI
     private let fileTransferService: FileTransferService
     private let ocrOrchestrator: OCROrchestrator
     private let ocrDocumentExtractor: OCRDocumentExtractor
-    private let retryFailedMessageUseCase: RetryFailedMessageUseCase
     private let updateChatMessageBlocksUseCase: UpdateChatMessageBlocksUseCase
-    private let generateTitleUseCase: GenerateChatConversationTitleUseCase
-    private let chatSyncSupervisor: ChatSyncSupervisor
     let toolInteractionCoordinator: ToolInteractionCoordinator
     private let notificationClient: any NotificationClient
     private let aiConfigCenter: AIConfigCenter
@@ -36,24 +30,15 @@ final class ChatDetailViewModel: ObservableObject, ChatInlineToolInteractionCard
     private let healthDataAccessGate: HealthDataAccessGate
     private let taskManager: TaskManager
     /// 已登记引导问题点击上送（后台异步 best-effort；nil 表示不上送点击统计）。
-    private let guideQuestionClickReporter: (any ChatGuideQuestionClickReporting)?
     private let logger: Logger
     private var composerAttachmentTasks: [UUID: Task<Void, Never>] = [:]
-    private var currentGenerationTask: Task<Void, Never>?
-    private var currentGenerationCancellationToken: AIRuntimeCancellationToken?
-    private var currentGenerationAssistantClientMessageID: UUID?
-    private var finalizedInterruptedAssistantMessageIDs: Set<UUID> = []
-    private var titleGenerationTasks: [UUID: Task<Void, Never>] = [:]
-    private var titleGenerationGenerationByThreadID: [UUID: UInt64] = [:]
     private var cancellables = Set<AnyCancellable>()
-    private let chatLoadCoordinator = ChatLoadCoordinator()
+    let timeline: ChatTimelineController
 
     /// 结构化医疗卡片保存中（用于按钮 Progress）。
     @Published private(set) var savingStructuredHealthCardIDs: Set<UUID> = []
     /// 营养卡片写入 Apple 健康中（用于按钮 Progress）。
     @Published private(set) var savingNutritionCardIDs: Set<UUID> = []
-    /// 引导卡片问题发送中（用于问题按钮置灰防重入）。
-    @Published private(set) var sendingGuideQuestionIDs: Set<String> = []
 
     /// 对话场景可选模型行（远程场景 + 本地/智能体模型），供 Hanlin 输入栏展示。
     @Published private(set) var chatScenarioModels: [AIScenarioRemoteModelRow] = []
@@ -71,15 +56,13 @@ final class ChatDetailViewModel: ObservableObject, ChatInlineToolInteractionCard
     /// 工具详情 Sheet 渲染上下文（由消息气泡注入，关闭 Sheet 时清空）。
     @Published private(set) var toolPreviewRenderContext: ChatRenderContext?
 
-    /// 首页已缓存的成员 complete-data，供消息流健康资料卡片本地命中（不触发全量拉取）。
-    private(set) var cachedMemberCompleteData: SparkMedicalSyncAPI.RemoteMemberCompleteData?
+    let delivery: ChatDeliveryController
 
     init(
         stateStore: ChatStateStore,
         memberContextStore: MemberContextStore,
         chatRepository: any ChatRepository,
-        loadChatThreadsUseCase: LoadChatThreadsUseCase,
-        loadChatMessagesUseCase: LoadChatMessagesUseCase,
+        commits: ChatCommitFeed,
         sendMessageUseCase: SendChatMessageUseCase,
         medicalQueryAPI: SparkMedicalQueryAPI,
         fileTransferService: FileTransferService,
@@ -107,22 +90,35 @@ final class ChatDetailViewModel: ObservableObject, ChatInlineToolInteractionCard
         self.stateStore = stateStore
         self.memberContextStore = memberContextStore
         self.chatRepository = chatRepository
-        self.loadChatThreadsUseCase = loadChatThreadsUseCase
-        self.loadChatMessagesUseCase = loadChatMessagesUseCase
-        self.sendMessageUseCase = sendMessageUseCase
+        self.timeline = ChatTimelineController(
+            state: stateStore, repository: chatRepository, sync: chatSyncSupervisor,
+            commits: commits, notifications: notificationClient
+        )
         self.medicalQueryAPI = medicalQueryAPI
         self.fileTransferService = fileTransferService
         self.ocrOrchestrator = ocrOrchestrator
         self.ocrDocumentExtractor = ocrDocumentExtractor
-        self.retryFailedMessageUseCase = retryFailedMessageUseCase
         self.updateChatMessageBlocksUseCase = updateChatMessageBlocksUseCase
-        self.generateTitleUseCase = GenerateChatConversationTitleUseCase(
+        let generateTitleUseCase = GenerateChatConversationTitleUseCase(
             repository: chatRepository,
             orchestrator: chatOrchestrator,
             aiConfigCenter: aiConfigCenter,
             logger: logger
         )
-        self.chatSyncSupervisor = chatSyncSupervisor
+        self.delivery = ChatDeliveryController(
+            stateStore: stateStore,
+            chatRepository: chatRepository,
+            sendMessageUseCase: sendMessageUseCase,
+            retryFailedMessageUseCase: retryFailedMessageUseCase,
+            generateTitleUseCase: generateTitleUseCase,
+            chatSyncSupervisor: chatSyncSupervisor,
+            toolInteractionCoordinator: toolInteractionCoordinator,
+            notificationClient: notificationClient,
+            aiConfigCenter: aiConfigCenter,
+            guideQuestionClickReporter: guideQuestionClickReporter,
+            logger: logger,
+            timeline: timeline
+        )
         self.toolInteractionCoordinator = toolInteractionCoordinator
         self.notificationClient = notificationClient
         self.aiConfigCenter = aiConfigCenter
@@ -135,56 +131,15 @@ final class ChatDetailViewModel: ObservableObject, ChatInlineToolInteractionCard
         self.guideCardPayloadBuilder = guideCardPayloadBuilder
         self.healthDataAccessGate = healthDataAccessGate
         self.taskManager = taskManager
-        self.guideQuestionClickReporter = guideQuestionClickReporter
         self.logger = logger
 
-        NotificationCenter.default.publisher(for: .sparkChatDatabaseDidChange)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] note in
-                guard let self else { return }
-                guard let threadID = self.stateStore.selectedThreadID else { return }
-                if let event = note.chatConversationChangeEvent {
-                    if let changedThreadID = event.threadID, changedThreadID != threadID {
-                        return
-                    }
-                    switch event.kind {
-                    case .messagesAppended:
-                        let currentIDs = Set(self.stateStore.persistedMessages(for: threadID).map(\.clientMessageID))
-                        if event.affectedClientMessageIDs.allSatisfy(currentIDs.contains) {
-                            return
-                        }
-                    case .threadsChanged:
-                        return
-                    case .messagesUpdated:
-                        let currentIDs = Set(self.stateStore.persistedMessages(for: threadID).map(\.clientMessageID))
-                        let affected = event.affectedClientMessageIDs.filter(currentIDs.contains)
-                        guard affected.isEmpty == false else { return }
-                        self.chatLoadCoordinator.schedule(delayMs: 60) { [weak self] in
-                            guard let self else { return }
-                            let messages = await self.loadChatMessagesUseCase.execute(clientMessageIDs: affected)
-                            await MainActor.run {
-                                self.stateStore.updateMessages(messages, for: threadID)
-                            }
-                        }
-                        return
-                    case .messagesMerged:
-                        self.chatLoadCoordinator.schedule(delayMs: 60) { [weak self] in
-                            guard let self else { return }
-                            await self.loadMessagesIfNeeded(
-                                for: threadID,
-                                lockBottomViewport: true,
-                                syncRemote: false
-                            )
-                        }
-                        return
-                    }
-                }
-                self.chatLoadCoordinator.schedule(delayMs: 60) { [weak self] in
-                    guard let self else { return }
-                    await self.loadMessagesIfNeeded(for: threadID, syncRemote: false)
-                }
-            }
-            .store(in: &cancellables)
+        stateStore.onSessionReset = { [weak self] in
+            guard let self else { return }
+            self.timeline.reset()
+            self.delivery.reset()
+            self.composerAttachmentTasks.values.forEach { $0.cancel() }
+            self.composerAttachmentTasks.removeAll()
+        }
         toolInteractionCoordinator.objectWillChange
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.objectWillChange.send() }
@@ -250,6 +205,7 @@ final class ChatDetailViewModel: ObservableObject, ChatInlineToolInteractionCard
     var attachmentFileTransferService: FileTransferService { fileTransferService }
 
     private func startPreparingAttachment(_ attachment: ChatComposerAttachmentPreview, threadID: UUID) {
+        let epoch = stateStore.sessionEpoch
         composerAttachmentTasks[attachment.id]?.cancel()
         stateStore.setComposerPreparedAttachmentState(
             id: attachment.id,
@@ -267,7 +223,9 @@ final class ChatDetailViewModel: ObservableObject, ChatInlineToolInteractionCard
                         isPublic: false,
                         onUploadProgress: { progress in
                             Task { @MainActor [weak self] in
-                                guard let self else { return }
+                                guard let self, epoch == self.stateStore.sessionEpoch,
+                                      self.composerAttachmentTasks[attachment.id] != nil,
+                                      self.stateStore.composerPreparedAttachmentState(id: attachment.id)?.phase == .uploading else { return }
                                 self.stateStore.setComposerAttachmentUploadProgress(id: attachment.id, progress: progress)
                                 var state = self.stateStore.composerPreparedAttachmentState(id: attachment.id) ?? .pending
                                 state.phase = .uploading
@@ -278,6 +236,7 @@ final class ChatDetailViewModel: ObservableObject, ChatInlineToolInteractionCard
                         }
                     )
                 )
+                guard epoch == self.stateStore.sessionEpoch, !Task.isCancelled else { return }
                 await MainActor.run {
                     var state = self.stateStore.composerPreparedAttachmentState(id: attachment.id) ?? .pending
                     state.phase = .ocring
@@ -302,6 +261,7 @@ final class ChatDetailViewModel: ObservableObject, ChatInlineToolInteractionCard
                         options: .fastPreview
                     )
                 }
+                guard epoch == self.stateStore.sessionEpoch, !Task.isCancelled else { return }
                 await MainActor.run {
                     let prepared = ChatPreparedAttachment(
                         previewID: attachment.id,
@@ -319,11 +279,13 @@ final class ChatDetailViewModel: ObservableObject, ChatInlineToolInteractionCard
                     self.stateStore.setComposerAttachmentUploadProgress(id: attachment.id, progress: 1)
                 }
             } catch is CancellationError {
+                guard epoch == self.stateStore.sessionEpoch, !Task.isCancelled else { return }
                 await MainActor.run {
                     self.stateStore.removeComposerPreparedAttachmentState(id: attachment.id)
                     self.stateStore.setComposerAttachmentUploadProgress(id: attachment.id, progress: 0)
                 }
             } catch {
+                guard epoch == self.stateStore.sessionEpoch, !Task.isCancelled else { return }
                 await MainActor.run {
                     let state = ChatComposerPreparedAttachmentState(
                         phase: .failed,
@@ -335,9 +297,7 @@ final class ChatDetailViewModel: ObservableObject, ChatInlineToolInteractionCard
                     self.stateStore.setComposerAttachmentUploadProgress(id: attachment.id, progress: 0)
                 }
             }
-            await MainActor.run {
-                self.composerAttachmentTasks[attachment.id] = nil
-            }
+            if epoch == self.stateStore.sessionEpoch { self.composerAttachmentTasks[attachment.id] = nil }
         }
     }
     /// 刷新输入栏模型选择器列表
@@ -450,7 +410,7 @@ final class ChatDetailViewModel: ObservableObject, ChatInlineToolInteractionCard
             rolePrompt: thread.rolePrompt
         )
 
-        if let item = await loadChatThreadsUseCase.execute(threadID: threadID) {
+        if let item = await chatRepository.loadThreadListItem(threadID: threadID) {
             stateStore.upsertThreadListItem(item)
         }
 
@@ -508,7 +468,7 @@ final class ChatDetailViewModel: ObservableObject, ChatInlineToolInteractionCard
 
     func setThreadImageDeliveryMode(_ mode: ChatThreadImageDeliveryMode, for threadID: UUID) async {
         await chatRepository.updateThreadImageDeliveryMode(threadID: threadID, imageDeliveryModeRaw: mode.rawValue)
-        if let item = await loadChatThreadsUseCase.execute(threadID: threadID) {
+        if let item = await chatRepository.loadThreadListItem(threadID: threadID) {
             await MainActor.run {
                 stateStore.upsertThreadListItem(item)
                 threadImageDeliveryMode = mode
@@ -532,7 +492,7 @@ final class ChatDetailViewModel: ObservableObject, ChatInlineToolInteractionCard
         )
         await chatRepository.updateThreadMemberBinding(threadID: threadID, memberID: memberID)
 
-        if let item = await loadChatThreadsUseCase.execute(threadID: threadID) {
+        if let item = await chatRepository.loadThreadListItem(threadID: threadID) {
             stateStore.upsertThreadListItem(item)
         }
         stateStore.pruneHealthResourceRefs(matchingMemberID: memberID, for: threadID)
@@ -556,7 +516,7 @@ final class ChatDetailViewModel: ObservableObject, ChatInlineToolInteractionCard
     var recentHomeMedicalData: ((Int) -> SparkMedicalSyncAPI.RemoteMemberCompleteData?)?
 
     func updateCachedMemberCompleteData(_ data: SparkMedicalSyncAPI.RemoteMemberCompleteData?) {
-        cachedMemberCompleteData = data
+        delivery.cachedMemberCompleteData = data
     }
 
     /// 引导卡片健康滑块只读当前线程成员的实时缓存，不依赖消息 payload，也不回写消息。
@@ -695,92 +655,10 @@ final class ChatDetailViewModel: ObservableObject, ChatInlineToolInteractionCard
             rolePrompt: trimmed
         )
 
-        if let item = await loadChatThreadsUseCase.execute(threadID: threadID) {
+        if let item = await chatRepository.loadThreadListItem(threadID: threadID) {
             stateStore.upsertThreadListItem(item)
         }
 
-    }
-
-    func loadMessagesIfNeeded(
-        for threadID: UUID,
-        lockBottomViewport: Bool = false,
-        syncRemote: Bool = true
-    ) async {
-        await satisfyLoadRequest(
-            .openOrReloadNewest(
-                threadID: threadID,
-                lockBottomViewport: lockBottomViewport
-            )
-        )
-        guard syncRemote else { return }
-        Task { [weak self] in
-            guard let self else { return }
-            do {
-                try await self.chatSyncSupervisor.pullThreadMessagesIncrementalOnOpen(threadID: threadID)
-            } catch {
-                self.logger.debug(
-                    "进入会话拉取增量失败，thread=\(self.shortID(threadID)), error=\(error.localizedDescription)",
-                    module: .general
-                )
-            }
-        }
-    }
-
-    func loadMoreMessages(for threadID: UUID) async {
-        guard stateStore.hasMoreMessages(for: threadID) else { return }
-        guard stateStore.isLoadingMoreMessages(for: threadID) == false else { return }
-        guard let oldest = stateStore.persistedMessages(for: threadID).first?.createdAt else { return }
-
-        stateStore.setLoadingMore(true, for: threadID)
-        defer { stateStore.setLoadingMore(false, for: threadID) }
-
-        await satisfyLoadRequest(.loadOlderPage(threadID: threadID, before: oldest))
-    }
-
-    private func satisfyLoadRequest(_ request: ChatLoadRequest) async {
-        switch request {
-        case .openOrReloadNewest(let threadID, let lockBottomViewport):
-            if lockBottomViewport {
-                stateStore.beginBottomViewportLock(for: threadID)
-            }
-            let windowLimit = ChatMessageWindow.newestFetchLimit(
-                persistedCount: stateStore.persistedMessages(for: threadID).count
-            )
-            let total = await loadChatMessagesUseCase.count(threadID: threadID)
-            let messages = await loadChatMessagesUseCase.execute(
-                threadID: threadID,
-                limit: windowLimit,
-                before: nil
-            )
-            let hasMore = total > messages.count
-            stateStore.setMessages(
-                messages,
-                for: threadID,
-                hasMore: hasMore
-            )
-            stateStore.requestScrollToBottom(for: threadID)
-            if lockBottomViewport {
-                stateStore.endBottomViewportLock(for: threadID)
-            }
-            // CHAT-000028 3.2：消息加载后不再恢复/触发科普问题生成，只做固定兜底修复
-            await repairGuideQuestionsForReenteredThreadIfNeeded(threadID: threadID)
-
-        case .loadOlderPage(let threadID, let before):
-            let older = await loadChatMessagesUseCase.execute(
-                threadID: threadID,
-                limit: ChatMessageWindow.loadOlderPageSize,
-                before: before
-            )
-            let hasMore = older.count >= ChatMessageWindow.loadOlderPageSize
-            stateStore.prependMessages(older, for: threadID, hasMore: hasMore)
-        }
-    }
-
-    func startSendingCurrentDraft(sendsOriginalImagesToAI: Bool = false) {
-        guard currentGenerationTask == nil else { return }
-        currentGenerationTask = Task { [weak self] in
-            await self?.sendCurrentDraft(sendsOriginalImagesToAI: sendsOriginalImagesToAI)
-        }
     }
 
     /// CHAT-000029 3.3：新建对话进入会话页面后幂等插入首条 system 引导卡片。
@@ -850,576 +728,6 @@ final class ChatDetailViewModel: ObservableObject, ChatInlineToolInteractionCard
            let row = bundles.resolveRow(for: .chat, preferredModelName: nil) {
             return row.name
         }
-        return nil
-    }
-
-    /// 引导卡片科普问题点击：程序化发送完整 prompt，绕过输入框草稿（不覆盖/清空用户已输入内容）。
-    /// 防重入：同一问题发送中忽略重复点击；已有生成任务进行中时忽略。
-    func sendGuideQuestion(_ question: ChatGuideQuestion, in threadID: UUID) {
-        guard stateStore.selectedThreadID == threadID else {
-            logger.warning(
-                "[CHATGUIDE-DEBUG][vm] sendGuideQuestion skip: thread mismatch selected=\(stateStore.selectedThreadID?.uuidString ?? "nil") tap=\(threadID.uuidString)",
-                module: .general
-            )
-            return
-        }
-        guard sendingGuideQuestionIDs.contains(question.id) == false else {
-            logger.info(
-                "[CHATGUIDE-DEBUG][vm] sendGuideQuestion skip: already sending questionId=\(question.id)",
-                module: .general
-            )
-            return
-        }
-        guard currentGenerationTask == nil else {
-            logger.info(
-                "[CHATGUIDE-DEBUG][vm] sendGuideQuestion skip: generation in progress questionId=\(question.id)",
-                module: .general
-            )
-            return
-        }
-
-        logger.info(
-            "[CHATGUIDE-DEBUG][vm] sendGuideQuestion enter questionId=\(question.id) title=\(question.title) serverQuestionId=\(question.serverQuestionId.map(String.init) ?? "nil")",
-            module: .general
-        )
-
-        sendingGuideQuestionIDs.insert(question.id)
-        // 仅对已登记的 AI 生成问题（含 server_question_id）上送点击统计，固定兜底问题不上送。
-        if let serverQuestionId = question.serverQuestionId {
-            reportGuideQuestionClick(serverQuestionId: serverQuestionId)
-        } else {
-            logger.info(
-                "[CHATGUIDE-DEBUG][vm] sendGuideQuestion skip click report: serverQuestionId is nil questionId=\(question.id)",
-                module: .general
-            )
-        }
-        currentGenerationTask = Task { [weak self] in
-            await self?.sendGuideQuestionPrompt(question)
-        }
-    }
-
-    /// 后台异步上送点击统计（best-effort，失败不阻断主流程）。
-    private func reportGuideQuestionClick(serverQuestionId: Int) {
-        guard let clickReporter = guideQuestionClickReporter else {
-            logger.warning(
-                "[CHATGUIDE-DEBUG][vm] reportGuideQuestionClick skip: clickReporter is nil serverQuestionId=\(serverQuestionId)",
-                module: .general
-            )
-            return
-        }
-        logger.info(
-            "[CHATGUIDE-DEBUG][vm] reportGuideQuestionClick start serverQuestionId=\(serverQuestionId)",
-            module: .general
-        )
-        Task {
-            await clickReporter.reportClick(serverQuestionId: serverQuestionId)
-        }
-    }
-
-    private func sendGuideQuestionPrompt(_ question: ChatGuideQuestion) async {
-        defer {
-            sendingGuideQuestionIDs.remove(question.id)
-        }
-        await sendCurrentDraft(programmaticInput: question.prompt)
-    }
-
-    func startSmallTask(_ task: SmallTask, sendsOriginalImagesToAI: Bool = false) {
-        guard currentGenerationTask == nil else { return }
-        currentGenerationTask = Task { [weak self] in
-            await self?.sendCurrentDraft(
-                smallTask: task,
-                sendsOriginalImagesToAI: sendsOriginalImagesToAI
-            )
-        }
-    }
-
-    func cancelCurrentGeneration() {
-        guard let threadID = stateStore.selectedThreadID else { return }
-        guard stateStore.isSending || currentGenerationCancellationToken != nil || currentGenerationTask != nil else { return }
-
-        logger.info("用户中断 AI 生成，thread=\(shortID(threadID))", module: .general)
-        let assistantClientMessageID = currentGenerationAssistantClientMessageID
-        toolInteractionCoordinator.cancelAllPendingInteractions(reason: .userStoppedGeneration)
-        currentGenerationCancellationToken?.cancel()
-        currentGenerationTask?.cancel()
-        stateStore.setSending(false)
-        stateStore.setError(nil, for: threadID)
-        Task { [weak self] in
-            guard let self, let assistantClientMessageID else { return }
-            await self.finalizeInterruptedAssistantMessageIfNeeded(
-                threadID: threadID,
-                assistantClientMessageID: assistantClientMessageID
-            )
-        }
-    }
-
-    /// 发送当前编辑框的草稿消息（主入口函数）
-    func sendCurrentDraft(
-        smallTask: SmallTask? = nil,
-        sendsOriginalImagesToAI: Bool = false,
-        programmaticInput: String? = nil
-    ) async {
-        // 防止重复发送：如果正在发送中，直接返回
-        guard stateStore.isSending == false else { return }
-        // 必须选中对话线程，否则无法发送
-        guard let threadID = stateStore.selectedThreadID else { return }
-
-        // 程序化发送（引导卡片问题）：不消费草稿附件/健康资料引用，不校验草稿内容
-        let isProgrammatic = programmaticInput?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
-
-        // 获取当前编辑框的草稿内容
-        let composer = stateStore.composerDraft(for: threadID)
-        let pendingHealthRefs = isProgrammatic ? [] : composer.pendingHealthResourceRefs
-        // 必须有内容 或 有任务，才允许发送
-        guard isProgrammatic || composer.hasVisualContent || smallTask != nil else { return }
-        // 附件还在准备中，阻塞发送
-        guard isProgrammatic || stateStore.hasBlockingPreparedAttachmentWork(for: threadID) == false else { return }
-
-        if isProgrammatic == false {
-            do {
-                try HealthResourceSendValidator.validate(
-                    refs: pendingHealthRefs,
-                    threadMemberID: stateStore.selectedThread?.memberID
-                )
-            } catch {
-                notificationClient.info(error.localizedDescription, title: nil, source: "chat.ask_report.send")
-                return
-            }
-        }
-
-        // 清理文本首尾空白换行
-        let draft = (isProgrammatic ? programmaticInput : composer.text)?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        // 获取发送时的功能开关（工具、联网、知识库、推理等）
-        let flags = composer.runtimeFlags
-        // 构造AI推理选项
-        let inference = ChatOrchestratorInferenceOptions(
-            useTools: flags.useTools,
-            useKnowledgeBag: flags.useKnowledgeBag,
-            useWebSearch: flags.useWebSearch,
-            reasoningEnabled: flags.reasoningEnabled,
-            reasoningEffortTier: flags.reasoningEffortTier
-        )
-
-        // 日志：开始发送对话
-        logger.info(
-            "发送对话开始，thread=\(shortID(threadID)), member=\(shortID(memberContextStore.context.selectedMemberID)), textLen=\(draft.count), attachments=\(composer.attachments.count), healthRefs=\(pendingHealthRefs.count)",
-            module: .general
-        )
-        
-        // MARK: - 核心：创建取消令牌，用于中断本次AI生成
-        let cancellationToken = AIRuntimeCancellationToken()
-        currentGenerationCancellationToken = cancellationToken
-        // 生成流式消息唯一ID
-        let streamingMessageID = UUID()
-        currentGenerationAssistantClientMessageID = streamingMessageID
-        // 清理中断相关标记
-        finalizedInterruptedAssistantMessageIDs.remove(streamingMessageID)
-        
-        // MARK: - 状态标记：正在发送
-        stateStore.setSending(true)
-        stateStore.requestScrollToBottom(for: threadID)
-        
-        // MARK: - 无论成功失败，最后都要重置发送状态（ defer 最终一定会执行）
-        defer {
-            stateStore.setSending(false)
-            if currentGenerationCancellationToken === cancellationToken {
-                currentGenerationCancellationToken = nil
-            }
-            if currentGenerationAssistantClientMessageID == streamingMessageID {
-                currentGenerationAssistantClientMessageID = nil
-            }
-            currentGenerationTask = nil
-        }
-
-        do {
-            // 清除运行时配置覆盖
-            await aiConfigCenter.clearRuntimeOverride(for: .chat)
-            // 获取当前模型推理配置
-            let modelReasoning = (try? await aiConfigCenter.effectiveScenarioBundles())?
-                .chatReasoningContext(selectedModelName: flags.selectedChatModelName) ?? .unknown
-            
-            // 清空附件上传进度
-            let stateStore = self.stateStore
-            stateStore.clearComposerAttachmentUploadProgress()
-            
-            let loadChatThreadsUseCase = self.loadChatThreadsUseCase
-            
-            // MARK: - 核心执行：发送消息到后端，处理流式返回
-            let snapshot = try await sendMessageUseCase.execute(
-                threadID: threadID,
-                memberID: memberContextStore.context.selectedMemberID,
-                userInput: isProgrammatic ? (programmaticInput ?? "") : composer.text,
-                composerAttachments: isProgrammatic ? [] : composer.attachments,
-                preparedAttachments: isProgrammatic ? [] : stateStore.preparedAttachments(for: threadID),
-                healthResourceRefs: pendingHealthRefs,
-                selectedChatModelName: flags.selectedChatModelName,
-                assistantClientMessageID: streamingMessageID,
-                inference: inference,
-                modelReasoning: modelReasoning,
-                smallTask: smallTask,
-                sendsOriginalImagesToAI: sendsOriginalImagesToAI,
-                cancellationToken: cancellationToken,
-                
-                // 图片上传进度回调 → 更新UI
-                onImageUploadProgress: { id, progress in
-                    Task { @MainActor in
-                        stateStore.setComposerAttachmentUploadProgress(id: id, progress: progress)
-                    }
-                },
-                
-                // 用户消息已持久化回调 → 更新界面消息列表
-                onUserMessagePersisted: { localSnapshot in
-                    let listItem = await loadChatThreadsUseCase.execute(threadID: localSnapshot.thread.id)
-                    await MainActor.run {
-                        stateStore.setSelectedThreadID(localSnapshot.thread.id)
-                        stateStore.setMessages(localSnapshot.messages, for: localSnapshot.thread.id)
-                        stateStore.requestScrollToBottom(for: localSnapshot.thread.id)
-                        if let listItem {
-                            stateStore.upsertThreadListItem(listItem)
-                        }
-                        // 清空发送成功的草稿（程序化发送不触碰用户草稿）
-                        if isProgrammatic == false {
-                            stateStore.clearDraft(for: localSnapshot.thread.id)
-                        }
-                    }
-                },
-                
-                // Streaming deltas are persisted by SendChatMessageUseCase and rendered through DB notifications.
-                onAssistantPartial: nil,
-                cachedMemberCompleteData: cachedMemberCompleteData
-            )
-
-            // MARK: - 发送完成：刷新线程列表
-            if let finalRow = await loadChatThreadsUseCase.execute(threadID: snapshot.thread.id) {
-                stateStore.upsertThreadListItem(finalRow)
-            }
-            
-            // 加载最终完整消息
-            let finalMessages = await loadChatMessagesUseCase.execute(threadID: snapshot.thread.id)
-            stateStore.setMessages(finalMessages, for: snapshot.thread.id)
-            maybeGenerateConversationTitle(threadID: snapshot.thread.id, isRegenerate: false)
-            // 清空已发送的文本/附件（程序化发送不触碰用户草稿）
-            if isProgrammatic == false {
-                stateStore.clearComposerTextAndAttachments(for: snapshot.thread.id)
-            }
-            stateStore.setError(nil, for: snapshot.thread.id)
-            
-            // 日志：发送成功
-            logger.info(
-                "发送对话完成，thread=\(shortID(snapshot.thread.id)), messages=\(snapshot.messages.count)",
-                module: .general
-            )
-            
-        }
-        // MARK: - 用户主动取消发送
-        catch is CancellationError {
-            stateStore.setError(nil, for: threadID)
-            await finalizeInterruptedAssistantMessageIfNeeded(
-                threadID: threadID,
-                assistantClientMessageID: streamingMessageID
-            )
-            logger.info("发送对话已中断，thread=\(shortID(threadID))", module: .general)
-        }
-        // MARK: - 发送失败（网络/服务异常）
-        catch {
-            stateStore.setError(nil, for: threadID)
-            // 显示错误卡片
-            if shouldRenderAssistantErrorCard(for: error) {
-                appendAssistantErrorMessage(
-                    threadID: threadID,
-                    assistantClientMessageID: streamingMessageID,
-                    error: error
-                )
-            }
-            logger.error("发送对话失败：\(error.localizedDescription)", module: .general)
-            // 弹出系统错误提示
-            notificationClient.error(error.localizedDescription, title: L10n.text("common.error"), source: "chat.send")
-        }
-    }
-
-    func retryFailedMessage(clientMessageID: UUID) async {
-        logger.info("重试失败消息开始，clientMessageID=\(shortID(clientMessageID))", module: .general)
-        do {
-            try await retryFailedMessageUseCase.execute(clientMessageID: clientMessageID)
-            if let threadID = stateStore.selectedThreadID {
-                let messages = await loadChatMessagesUseCase.execute(threadID: threadID)
-                stateStore.setMessages(messages, for: threadID)
-            }
-            logger.info("重试失败消息完成，clientMessageID=\(shortID(clientMessageID))", module: .general)
-        } catch {
-            stateStore.setError(error.localizedDescription)
-            logger.error("重试失败消息失败：\(error.localizedDescription)", module: .general)
-            notificationClient.error(error.localizedDescription, title: L10n.text("common.error"), source: "chat.retry")
-        }
-    }
-
-    func retryLatestConversationFailure(for threadID: UUID, preferredClientMessageID: UUID? = nil) async {
-        let messages = await loadChatMessagesUseCase.execute(threadID: threadID)
-        if let preferredClientMessageID,
-           messages.contains(where: { $0.clientMessageID == preferredClientMessageID && $0.deliveryState == .failed && $0.role == .user }) {
-            await retryFailedMessage(clientMessageID: preferredClientMessageID)
-            return
-        }
-        await clearAssistantErrorMessageIfNeeded(
-            threadID: threadID,
-            messages: messages,
-            preferredClientMessageID: preferredClientMessageID
-        )
-        if let latestFailed = messages.last(where: { $0.deliveryState == .failed && $0.role == .user }) {
-            await retryFailedMessage(clientMessageID: latestFailed.clientMessageID)
-            return
-        }
-        await regenerateLatestAssistantReply(for: threadID)
-    }
-
-    /// 清空指定会话的所有历史消息，保留会话本身与参数配置。
-    func clearMessages(for threadID: UUID) async {
-        let messages = await loadChatMessagesUseCase.execute(threadID: threadID, limit: nil, before: nil)
-        guard messages.isEmpty == false else {
-            await MainActor.run {
-                stateStore.setMessages([], for: threadID, hasMore: false)
-                stateStore.clearDraft(for: threadID)
-                stateStore.setError(nil, for: threadID)
-            }
-            return
-        }
-
-        for message in messages {
-            await chatRepository.softDeleteMessage(clientMessageID: message.clientMessageID)
-        }
-
-        let refreshedMessages = await loadChatMessagesUseCase.execute(threadID: threadID, limit: nil, before: nil)
-        await MainActor.run {
-            stateStore.setMessages(refreshedMessages, for: threadID, hasMore: false)
-            stateStore.clearDraft(for: threadID)
-            stateStore.setError(nil, for: threadID)
-        }
-        if let listItem = await loadChatThreadsUseCase.execute(threadID: threadID) {
-            await MainActor.run {
-                stateStore.upsertThreadListItem(listItem)
-            }
-        }
-
-    }
-
-    func regenerateLatestAssistantReply(for threadID: UUID) async {
-        guard stateStore.isSending == false else { return }
-
-        let flags = stateStore.composerDraft(for: threadID).runtimeFlags
-        let inference = ChatOrchestratorInferenceOptions(
-            useTools: flags.useTools,
-            useKnowledgeBag: flags.useKnowledgeBag,
-            useWebSearch: flags.useWebSearch,
-            reasoningEnabled: flags.reasoningEnabled,
-            reasoningEffortTier: flags.reasoningEffortTier
-        )
-
-        let cancellationToken = AIRuntimeCancellationToken()
-        currentGenerationCancellationToken = cancellationToken
-        let streamingMessageID = UUID()
-        currentGenerationAssistantClientMessageID = streamingMessageID
-        finalizedInterruptedAssistantMessageIDs.remove(streamingMessageID)
-        stateStore.setSending(true)
-        defer {
-            stateStore.setSending(false)
-            if currentGenerationCancellationToken === cancellationToken {
-                currentGenerationCancellationToken = nil
-            }
-            if currentGenerationAssistantClientMessageID == streamingMessageID {
-                currentGenerationAssistantClientMessageID = nil
-            }
-            currentGenerationTask = nil
-        }
-
-        do {
-            await aiConfigCenter.clearRuntimeOverride(for: .chat)
-            let modelReasoning = (try? await aiConfigCenter.effectiveScenarioBundles())?
-                .chatReasoningContext(selectedModelName: flags.selectedChatModelName) ?? .unknown
-            stateStore.setError(nil, for: threadID)
-            let snapshot = try await sendMessageUseCase.executeRegenerateReply(
-                threadID: threadID,
-                memberID: memberContextStore.context.selectedMemberID,
-                selectedChatModelName: flags.selectedChatModelName,
-                assistantClientMessageID: streamingMessageID,
-                inference: inference,
-                modelReasoning: modelReasoning,
-                cancellationToken: cancellationToken,
-                onAssistantPartial: nil,
-                cachedMemberCompleteData: cachedMemberCompleteData
-            )
-
-            if let finalRow = await loadChatThreadsUseCase.execute(threadID: snapshot.thread.id) {
-                stateStore.upsertThreadListItem(finalRow)
-            }
-            let finalMessages = await loadChatMessagesUseCase.execute(threadID: snapshot.thread.id)
-            stateStore.setMessages(finalMessages, for: snapshot.thread.id)
-            maybeGenerateConversationTitle(threadID: snapshot.thread.id, isRegenerate: true)
-            stateStore.setError(nil, for: snapshot.thread.id)
-            logger.info(
-                "重新生成回答完成，thread=\(shortID(snapshot.thread.id)), messages=\(snapshot.messages.count)",
-                module: .general
-            )
-        } catch is CancellationError {
-            stateStore.setError(nil, for: threadID)
-            await finalizeInterruptedAssistantMessageIfNeeded(
-                threadID: threadID,
-                assistantClientMessageID: streamingMessageID
-            )
-            logger.info("重新生成回答已中断，thread=\(shortID(threadID))", module: .general)
-        } catch {
-            stateStore.setError(nil, for: threadID)
-            if shouldRenderAssistantErrorCard(for: error) {
-                appendAssistantErrorMessage(
-                    threadID: threadID,
-                    assistantClientMessageID: streamingMessageID,
-                    error: error
-                )
-            }
-            logger.error("重新生成回答失败：\(error.localizedDescription)", module: .general)
-            notificationClient.error(error.localizedDescription, title: L10n.text("common.error"), source: "chat.retry")
-        }
-    }
-
-    private func clearAssistantErrorMessageIfNeeded(
-        threadID: UUID,
-        messages: [ChatMessage],
-        preferredClientMessageID: UUID?
-    ) async {
-        let targetMessage: ChatMessage?
-        if let preferredClientMessageID,
-           preferredClientMessageID != ChatView.inlineErrorClientMessageID {
-            targetMessage = messages.first(where: { $0.clientMessageID == preferredClientMessageID })
-        } else {
-            targetMessage = messages.last(where: { message in
-                message.role == .assistant
-                    && message.deliveryState == .failed
-                    && message.blocks.contains(where: { $0.kind == .error || $0.kind == .assistantStatusCard })
-            })
-        }
-        guard let targetMessage,
-              targetMessage.role == .assistant,
-              targetMessage.deliveryState == .failed else {
-            return
-        }
-
-        await chatRepository.softDeleteMessage(clientMessageID: targetMessage.clientMessageID)
-        let refreshed = await loadChatMessagesUseCase.execute(threadID: threadID)
-        await MainActor.run {
-            self.stateStore.setMessages(refreshed, for: threadID)
-        }
-    }
-
-    private func finalizeInterruptedAssistantMessageIfNeeded(
-        threadID: UUID,
-        assistantClientMessageID: UUID
-    ) async {
-        guard finalizedInterruptedAssistantMessageIDs.contains(assistantClientMessageID) == false else { return }
-
-        let didFinalize = await sendMessageUseCase.finalizeInterruptedAssistantMessage(
-            statusCard: ChatAssistantStatusCardPayload(
-                type: .interrupted,
-                message: L10n.text("chat.generation.interrupted")
-            ),
-            assistantClientMessageID: assistantClientMessageID
-        )
-        guard didFinalize else { return }
-        finalizedInterruptedAssistantMessageIDs.insert(assistantClientMessageID)
-        let latest = await loadChatMessagesUseCase.execute(threadID: threadID)
-        stateStore.setMessages(latest, for: threadID)
-        stateStore.requestScrollToBottom(for: threadID)
-    }
-
-    private func appendAssistantErrorMessage(
-        threadID: UUID,
-        assistantClientMessageID: UUID,
-        error: Error
-    ) {
-        let message = String(
-            format: L10n.text("chat.error.response_format"),
-            locale: Locale.current,
-            error.localizedDescription
-        )
-        let statusCard = ChatAssistantStatusCardPayload(type: .sendFailed, message: message)
-        appendLocalMessage(
-            threadID: threadID,
-            role: .assistant,
-            blocks: [
-                ChatMessageBlock(
-                    kind: .assistantStatusCard,
-                    assistantStatusCard: statusCard
-                )
-            ],
-            deliveryState: .failed,
-            clientMessageID: assistantClientMessageID,
-            source: "chat.error"
-        )
-    }
-
-    private func appendLocalMessage(
-        threadID: UUID,
-        role: ChatMessageRole,
-        blocks: [ChatMessageBlock],
-        deliveryState: ChatDeliveryState,
-        clientMessageID: UUID = UUID(),
-        source: String
-    ) {
-        var messages = stateStore.persistedMessages(for: threadID)
-        let existingMessage = messages.first(where: { $0.clientMessageID == clientMessageID })
-        let local = ChatMessage(
-            id: existingMessage?.id ?? clientMessageID,
-            threadID: threadID,
-            role: role,
-            blocks: blocks,
-            clientMessageID: clientMessageID,
-            serverMessageID: existingMessage?.serverMessageID,
-            deliveryState: deliveryState,
-            createdAt: existingMessage?.createdAt ?? Date(),
-            serverUpdatedAt: existingMessage?.serverUpdatedAt,
-            modelName: existingMessage?.modelName ?? role.rawValue
-        )
-        if let existingIndex = messages.firstIndex(where: { $0.clientMessageID == clientMessageID }) {
-            messages[existingIndex] = local
-            stateStore.setMessages(messages, for: threadID)
-        } else {
-            messages.append(local)
-            stateStore.setMessages(messages, for: threadID)
-        }
-
-        Task { [weak self] in
-            guard let self else { return }
-            do {
-                _ = try await self.chatRepository.upsertLocalMessage(local)
-                let latest = await self.loadChatMessagesUseCase.execute(threadID: threadID)
-                await MainActor.run {
-                    self.stateStore.setMessages(latest, for: threadID)
-                }
-                self.logger.info("本地对话状态消息已落库，source=\(source), thread=\(self.shortID(threadID))", module: .general)
-            } catch {
-                self.logger.error("本地对话状态消息落库失败，source=\(source), error=\(error.localizedDescription)", module: .general)
-            }
-        }
-    }
-
-    private func shouldRenderAssistantErrorCard(for error: Error) -> Bool {
-        unwrapAIRuntimeError(from: error).map {
-            if case .server = $0 {
-                return true
-            }
-            return false
-        } ?? false
-    }
-
-    private func unwrapAIRuntimeError(from error: Error) -> AIRuntimeError? {
-        if let runtimeError = error as? AIRuntimeError {
-            return runtimeError
-        }
-
-        let nsError = error as NSError
-        if let underlying = nsError.userInfo[NSUnderlyingErrorKey] as? Error {
-            return unwrapAIRuntimeError(from: underlying)
-        }
-
         return nil
     }
 
@@ -1533,11 +841,22 @@ final class ChatDetailViewModel: ObservableObject, ChatInlineToolInteractionCard
         }
     }
 
+    private var savingTaskMessages: Set<UUID> = []
+
     private func saveTaskCard(
         threadID: UUID,
         message: ChatMessage,
         card: TaskCard
     ) async throws -> HealthTask {
+        let messageID = message.clientMessageID
+        guard savingTaskMessages.insert(messageID).inserted else { throw TaskCardPreviewSaveError.saving }
+        defer { savingTaskMessages.remove(messageID) }
+        let epoch = stateStore.sessionEpoch
+        guard let current = await chatRepository.loadMessages(clientMessageIDs: [messageID]).first,
+              stateStore.sessionEpoch == epoch, current.threadID == threadID, !current.isTombstone,
+              current.deliveryState != .sending,
+              current.blocks.flatMap(\.taskCards).contains(where: { $0.id == card.id && $0.status == .pending })
+        else { throw TaskCardPreviewSaveError.unavailable }
         guard let memberID = validatedTaskCardMemberID(card.member) else {
             throw TaskCardPreviewSaveError.missingMember
         }
@@ -1547,7 +866,8 @@ final class ChatDetailViewModel: ObservableObject, ChatInlineToolInteractionCard
 
         let payload = ChatTaskPayloadBuilder.build(from: cardToCreate)
         let createdTask = try await taskManager.createTaskReturningTask(payload: payload)
-        await updateTaskCard(threadID: threadID, message: message, cardID: card.id) {
+        guard stateStore.sessionEpoch == epoch else { return createdTask }
+        await updateTaskCard(threadID: threadID, message: current, cardID: card.id) {
             $0.member = memberID
             $0.taskPayload = cardToCreate.taskPayload
             $0.status = .confirmed
@@ -1651,10 +971,12 @@ final class ChatDetailViewModel: ObservableObject, ChatInlineToolInteractionCard
     }
 
     enum TaskCardPreviewSaveError: LocalizedError {
-        case missingMember
+        case missingMember, saving, unavailable
 
         var errorDescription: String? {
             switch self {
+            case .saving: return L10n.text("task.preview.saving")
+            case .unavailable: return L10n.text("task.preview.unavailable")
             case .missingMember:
                 return NSLocalizedString("task.preview.missing_member", comment: "请先选择成员")
             }
@@ -2375,19 +1697,23 @@ final class ChatDetailViewModel: ObservableObject, ChatInlineToolInteractionCard
     }
 
     private func inlineToolInteractionTargetMessage(threadID requestedThreadID: UUID?) async -> ChatMessage? {
-        let threadID = requestedThreadID ?? stateStore.selectedThreadID
-        guard let threadID else { return nil }
-        let messages = stateStore.conversationListItems(for: threadID)
+        let owningThread = ChatRunScope.id.flatMap { id in stateStore.runs.first { $0.value.id == id }?.key }
+        guard ChatRunScope.id == nil || owningThread != nil,
+              requestedThreadID == nil || owningThread == nil || requestedThreadID == owningThread,
+              let threadID = requestedThreadID ?? owningThread ?? stateStore.selectedThreadID else { return nil }
+        let messages = stateStore.persistedMessages(for: threadID)
+        let currentGenerationAssistantClientMessageID = stateStore.runs[threadID]?.id
         if let currentGenerationAssistantClientMessageID,
            let message = messages.first(where: { $0.clientMessageID == currentGenerationAssistantClientMessageID }) {
             return message
         }
         if let currentGenerationAssistantClientMessageID {
-            let loaded = await loadChatMessagesUseCase.execute(clientMessageIDs: [currentGenerationAssistantClientMessageID])
+            let loaded = await chatRepository.loadMessages(clientMessageIDs: [currentGenerationAssistantClientMessageID])
             if let message = loaded.first {
                 return message
             }
         }
+        guard ChatRunScope.id == nil else { return nil }
         return messages.last(where: { $0.role == .assistant })
     }
 
@@ -2424,7 +1750,7 @@ final class ChatDetailViewModel: ObservableObject, ChatInlineToolInteractionCard
 
     @discardableResult
     private func ensureInlineToolInteractionMessageExists(_ message: ChatMessage) async -> Bool {
-        let existing = await loadChatMessagesUseCase.execute(clientMessageIDs: [message.clientMessageID])
+        let existing = await chatRepository.loadMessages(clientMessageIDs: [message.clientMessageID])
         if existing.isEmpty == false {
             return true
         }
@@ -2461,7 +1787,6 @@ final class ChatDetailViewModel: ObservableObject, ChatInlineToolInteractionCard
                 )
             }
             stateStore.updateMessages([updatedMessage], for: threadID)
-            stateStore.requestScrollToBottom(for: threadID)
         }
         return didApply
     }
@@ -2608,10 +1933,10 @@ final class ChatDetailViewModel: ObservableObject, ChatInlineToolInteractionCard
     }
 
     private func currentMessage(threadID: UUID, clientMessageID: UUID) async -> ChatMessage? {
-        if let local = stateStore.conversationListItems(for: threadID).first(where: { $0.clientMessageID == clientMessageID }) {
+        if let local = stateStore.persistedMessages(for: threadID).first(where: { $0.clientMessageID == clientMessageID }) {
             return local
         }
-        return await loadChatMessagesUseCase.execute(clientMessageIDs: [clientMessageID]).first
+        return await chatRepository.loadMessages(clientMessageIDs: [clientMessageID]).first
     }
 
     private func updateInlineCaptureCard(
@@ -2636,7 +1961,6 @@ final class ChatDetailViewModel: ObservableObject, ChatInlineToolInteractionCard
             return
         }
         stateStore.updateMessages([message.replacingBlocks(updatedBlocks)], for: threadID)
-        stateStore.requestScrollToBottom(for: threadID)
     }
 
     private func updateInlineCaptureCardAttachmentProgress(
@@ -3171,49 +2495,6 @@ final class ChatDetailViewModel: ObservableObject, ChatInlineToolInteractionCard
             message: message,
             block: updatedBlock
         )
-    }
-
-    private func maybeGenerateConversationTitle(threadID: UUID, isRegenerate: Bool) {
-        titleGenerationTasks[threadID]?.cancel()
-        let generation = (titleGenerationGenerationByThreadID[threadID] ?? 0) + 1
-        titleGenerationGenerationByThreadID[threadID] = generation
-
-        let cachedThread = stateStore.threadItems.first(where: { $0.id == threadID })?.thread
-        let cachedMessages = stateStore.persistedMessages(for: threadID)
-        let selectedModelName = stateStore.composerDraft(for: threadID).runtimeFlags.selectedChatModelName
-
-        titleGenerationTasks[threadID] = Task { @MainActor in
-            defer { titleGenerationTasks.removeValue(forKey: threadID) }
-            do {
-                let thread = await chatRepository.loadThread(id: threadID) ?? cachedThread
-                let currentTitle = thread?.title ?? ChatSessionTitle.defaultSentinel
-                let preferredModel = selectedModelName ?? thread?.currentModelName
-                let request = GenerateChatConversationTitleUseCase.Request(
-                    threadID: threadID,
-                    messages: cachedMessages,
-                    currentTitle: currentTitle,
-                    isRegenerate: isRegenerate,
-                    preferredModelName: preferredModel,
-                    languageCode: Locale.current.language.languageCode?.identifier
-                )
-                guard let result = try await generateTitleUseCase(request) else { return }
-                guard titleGenerationGenerationByThreadID[threadID] == generation else {
-                    logger.debug(
-                        "Chat 会话标题忽略过期结果，thread=\(shortID(threadID)), generation=\(generation)",
-                        module: .general
-                    )
-                    return
-                }
-                if let listItem = await loadChatThreadsUseCase.execute(threadID: result.thread.id) {
-                    stateStore.upsertThreadListItem(listItem)
-                }
-            } catch {
-                logger.warning(
-                    "Chat 会话标题生成失败，thread=\(shortID(threadID)), error=\(error.localizedDescription)",
-                    module: .general
-                )
-            }
-        }
     }
 
     // MARK: - Blocks 持久化与同步

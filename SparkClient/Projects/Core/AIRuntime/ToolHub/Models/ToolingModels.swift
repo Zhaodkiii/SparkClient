@@ -427,9 +427,28 @@ nonisolated struct ToolQuestionAnswer: Equatable, Codable, Sendable {
 
 /// 单个问题的回答
 nonisolated struct ToolQuestionResponse: Equatable, Codable, Sendable {
+    private enum CodingKeys: String, CodingKey {
+        case questionID = "questionId"
+        case selectedOptionIDs = "selectedOptionIds"
+        case otherText
+    }
+
     let questionID: String        // 问题ID
     let selectedOptionIDs: [String] // 选中的选项ID
     let otherText: String?        // 自定义输入文本
+}
+
+extension ToolQuestionResponse {
+    // Legacy chatRemote encoded IDs as selected_option_i_ds. Decode those
+    // answers in place and emit selected_option_ids on the next write.
+    nonisolated init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodableKey.self)
+        questionID = try values.decodeIfPresent(String.self, forKey: .key("questionId"))
+            ?? values.decode(String.self, forKey: .key("questionID"))
+        selectedOptionIDs = try values.decodeIfPresent([String].self, forKey: .key("selectedOptionIds"))
+            ?? values.decode([String].self, forKey: .key("selectedOptionIDs"))
+        otherText = try values.decodeIfPresent(String.self, forKey: .key("otherText"))
+    }
 }
 
 // MARK: - 工具模式匹配

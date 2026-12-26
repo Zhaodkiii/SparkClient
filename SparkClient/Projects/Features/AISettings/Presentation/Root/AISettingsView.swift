@@ -96,7 +96,7 @@ struct AISettingsView: View {
 
             #if DEBUG
             Section("Chat 会话设置") {
-                ChatConversationUIArchitectureSettingsSection(viewModel: viewModel)
+                ChatConsentSettingsSection(viewModel: viewModel)
                 ChatConversationAppearanceSettingsSection(viewModel: viewModel)
                 ChatComposerStartupSettingsSection(viewModel: viewModel)
             }
@@ -183,38 +183,10 @@ private struct SettingNavRow: View {
     }
 }
 
-private struct ChatConversationUIArchitectureSettingsSection: View {
+private struct ChatConsentSettingsSection: View {
     @ObservedObject var viewModel: AISettingsViewModel
 
     var body: some View {
-        Picker("UI 架构", selection: Binding(
-            get: { viewModel.snapshot.chatConversationUIPreferences.architecture },
-            set: { newValue in
-                viewModel.snapshot.chatConversationUIPreferences.architecture = newValue
-                ChatConversationUIDevicePreferencesStore.save(viewModel.snapshot.chatConversationUIPreferences)
-                Task { await viewModel.persistSnapshotNow() }
-            }
-        )) {
-            ForEach(ChatConversationUIArchitecture.allCases, id: \.self) { architecture in
-                Text(architecture.displayName).tag(architecture)
-            }
-        }
-
-        if viewModel.snapshot.chatConversationUIPreferences.architecture == .swiftUI {
-            Picker("SwiftUI 刷新策略", selection: Binding(
-                get: { viewModel.snapshot.chatConversationUIPreferences.swiftUIRefreshBehavior },
-                set: { newValue in
-                    viewModel.snapshot.chatConversationUIPreferences.swiftUIRefreshBehavior = newValue
-                    ChatConversationUIDevicePreferencesStore.save(viewModel.snapshot.chatConversationUIPreferences)
-                    Task { await viewModel.persistSnapshotNow() }
-                }
-            )) {
-                ForEach(ChatSwiftUIRefreshBehavior.allCases, id: \.self) { behavior in
-                    Text(behavior.displayName).tag(behavior)
-                }
-            }
-        }
-
         Picker("数据授权", selection: Binding(
             get: { viewModel.snapshot.chatToolInteractionPreferences.consentPresentationMode },
             set: { newValue in

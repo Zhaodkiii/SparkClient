@@ -62,11 +62,13 @@ struct GenerateChatConversationTitleUseCase: Sendable {
             chinese: zh
         )
 
-        guard generatedTitle.isEmpty == false else { return nil }
+        try Task.checkCancellation()
+        guard !generatedTitle.isEmpty, let latest = await repository.loadThread(id: request.threadID),
+              !latest.isDeleted, ChatSessionTitle.isPlaceholder(latest.title) else { return nil }
         await repository.updateThreadTitle(threadID: request.threadID, title: generatedTitle)
         guard let updated = await repository.loadThread(id: request.threadID) else { return nil }
         logger.info(
-            "Chat 会话标题已生成，thread=\(shortID(request.threadID)), title=\(generatedTitle), source=\(source.rawValue)",
+            "Chat 会话标题已生成，thread=\(shortID(request.threadID)), source=\(source.rawValue)",
             module: .general
         )
         return Result(title: generatedTitle, source: source, thread: updated)
@@ -91,7 +93,7 @@ struct GenerateChatConversationTitleUseCase: Sendable {
         guard let firstAssistant = assistants.first else { return nil }
         guard firstAssistant.deliveryState == .sent ||
             firstAssistant.deliveryState == .read ||
-            firstAssistant.deliveryState == .failed
+            firstAssistant.deliveryState == .pending
         else {
             return nil
         }

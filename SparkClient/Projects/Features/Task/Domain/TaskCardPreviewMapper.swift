@@ -34,7 +34,7 @@ enum TaskCardPreviewMapper {
         let subExercise = parseJSONObject(card.taskPayload["task_exercise"])
         let subDiet = parseJSONObject(card.taskPayload["task_diet"])
 
-        let title = stringValue(taskJSON["title"]) ?? card.title
+        let title = TaskDisplayMapping.previewTitle(stringValue(taskJSON["title"]) ?? card.title, type: card.type)
         let description = stringValue(taskJSON["description"]) ?? card.description
         let statusText = statusText(for: card.status)
         let sourceText = sourceText(for: card.source)
@@ -44,7 +44,7 @@ enum TaskCardPreviewMapper {
             ?? card.startTime.map(formatDate)
         let dueTimeText = stringValue(taskJSON["due_time"]).map(formatDateString)
             ?? card.dueTime.map(formatDate)
-        let businessTypeText = stringValue(taskJSON["business_type"]) ?? card.businessType.taskBusinessTypeDisplayName
+        let businessTypeText = (stringValue(taskJSON["business_type"]) ?? card.businessType).taskBusinessTypeDisplayName
         let businessIDText = stringValue(taskJSON["business_id"]) ?? card.businessID
 
         let businessRows: [TaskDetailKeyValueItem]
@@ -101,11 +101,11 @@ enum TaskCardPreviewMapper {
             draft.medicalTaskType = stringValue(subMedical["medical_task_type"]) ?? card.title
         case .exercise:
             draft.exerciseType = stringValue(subExercise["exercise_type"]) ?? card.title
-            draft.exerciseDurationMin = intValue(subExercise["duration_min"]) ?? 30
+            draft.exerciseDurationMin = intValue(subExercise["duration_min"]) ?? 0
             draft.exerciseIntensity = stringValue(subExercise["intensity"]) ?? "medium"
         case .diet:
             draft.dietMealType = stringValue(subDiet["meal_type"]) ?? "dinner"
-            draft.dietCalorieTarget = intValue(subDiet["calorie_target"]) ?? 1800
+            draft.dietCalorieTarget = intValue(subDiet["calorie_target"]) ?? 0
             if let array = subDiet["food_recommend"] as? [String] {
                 draft.dietFoodRecommend = array.joined(separator: "、")
             } else if let text = stringValue(subDiet["food_recommend"]) {
@@ -201,10 +201,10 @@ enum TaskCardPreviewMapper {
                 title: NSLocalizedString("task.field.exercise_type", comment: "运动类型"),
                 value: TaskDisplayMapping.exerciseType(stringValue(subJSON["exercise_type"]) ?? card.title)
             ),
-            TaskDetailKeyValueItem(
+            (intValue(subJSON["duration_min"]) ?? 0) > 0 ? TaskDetailKeyValueItem(
                 title: NSLocalizedString("task.field.duration", comment: "时长"),
-                value: String(format: NSLocalizedString("task.field.duration_minutes", comment: "%d 分钟"), intValue(subJSON["duration_min"]) ?? 30)
-            ),
+                value: String(format: NSLocalizedString("task.field.duration_minutes", comment: "%d 分钟"), intValue(subJSON["duration_min"]) ?? 0)
+            ) : nil,
             TaskDetailKeyValueItem(
                 title: NSLocalizedString("task.field.intensity", comment: "强度"),
                 value: TaskDisplayMapping.intensity(stringValue(subJSON["intensity"]) ?? "medium")
@@ -213,7 +213,7 @@ enum TaskCardPreviewMapper {
                 title: NSLocalizedString("task.field.description", comment: "描述"),
                 value: stringValue(subJSON["description"]) ?? card.description
             )
-        ]
+        ].compactMap { $0 }
     }
 
     private static func dietRows(subJSON: [String: Any], card: TaskCard) -> [TaskDetailKeyValueItem] {
@@ -228,10 +228,10 @@ enum TaskCardPreviewMapper {
                 title: NSLocalizedString("task.field.meal_type", comment: "餐次类型"),
                 value: TaskDisplayMapping.mealType(stringValue(subJSON["meal_type"]) ?? card.title)
             ),
-            TaskDetailKeyValueItem(
+            (intValue(subJSON["calorie_target"]) ?? 0) > 0 ? TaskDetailKeyValueItem(
                 title: NSLocalizedString("task.field.calorie_target", comment: "目标热量"),
-                value: String(format: NSLocalizedString("task.detail.diet_calories", comment: "%d kcal"), intValue(subJSON["calorie_target"]) ?? 1800)
-            ),
+                value: String(format: NSLocalizedString("task.detail.diet_calories", comment: "%d kcal"), intValue(subJSON["calorie_target"]) ?? 0)
+            ) : nil,
             TaskDetailKeyValueItem(
                 title: NSLocalizedString("task.field.food_recommend", comment: "食物推荐"),
                 value: foods
@@ -240,7 +240,7 @@ enum TaskCardPreviewMapper {
                 title: NSLocalizedString("task.field.description", comment: "描述"),
                 value: stringValue(subJSON["description"]) ?? card.description
             )
-        ]
+        ].compactMap { $0 }
     }
 
     private static func statusText(for status: TaskCard.CardStatus) -> String {

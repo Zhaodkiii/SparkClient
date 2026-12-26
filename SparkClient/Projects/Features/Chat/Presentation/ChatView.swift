@@ -51,7 +51,6 @@ struct ChatView: View {
     @AppStorage(ChatComposerStyle.appStorageKey) private var composerStyleRaw = ChatComposerStyle.hanlin.rawValue
     private let logger: Logger = ConsoleLogger()
     private static let cardActionSnapshotStorageKeyPrefix = "chat.view.card_action_snapshot."
-    static let inlineErrorClientMessageID = UUID(uuidString: "00000000-0000-0000-0000-000000000999")!
     @State private var activeParameterCard: ParameterCardKind?
     @State private var overlaySettings = ChatThreadGenerationSettings(
         currentModelName: nil,
@@ -81,16 +80,9 @@ struct ChatView: View {
     
     /// CHAT-000030：消息列表必须按 currentThreadID 读取，不能跟随全局 selectedMessages，
     /// 避免局部 activeThreadID 与全局 selectedThreadID 短暂不同步时显示错线程消息。
+    @State private var timelineSession = UUID()
     private var visibleMessages: [ChatMessage] {
-        stateStore.conversationListItems(for: currentThreadID).filter { uiStateStore.isDeleted($0.id) == false }
-    }
-    
-    private var hasMoreMessages: Bool {
-        stateStore.hasMoreMessages(for: currentThreadID)
-    }
-    
-    private var isLoadingMoreMessages: Bool {
-        stateStore.isLoadingMoreMessages(for: currentThreadID)
+        stateStore.persistedMessages(for: currentThreadID)
     }
     
     var body: some View {
@@ -130,7 +122,12 @@ struct ChatView: View {
     }
     
     private var baseLayout: some View {
-        messageList
+        VStack(spacing: 0) {
+            messageList.clipped()
+            composerChrome
+                .padding(.top, 6)
+                .background(Color(uiColor: .systemBackground))
+        }
     }
     
     @ViewBuilder
@@ -145,7 +142,7 @@ struct ChatView: View {
                 },
                 onCancel: {
                     KeyboardDismissHelper.dismissKeyboard()
-                    detailViewModel.cancelCurrentGeneration()
+                    detailViewModel.delivery.cancelCurrentGeneration(in: currentThreadID)
                 },
                 onAttachmentsPicked: { attachments in
                     detailViewModel.enqueueComposerAttachments(attachments, for: currentThreadID)
@@ -156,8 +153,8 @@ struct ChatView: View {
                 smallTasks: composerAssociatedSmallTasks,
                 onSmallTaskTapped: { task in
                     KeyboardDismissHelper.dismissKeyboard()
-                    detailViewModel.startSmallTask(
-                        task,
+                    detailViewModel.delivery.startSmallTask(
+                        task, in: currentThreadID,
                         sendsOriginalImagesToAI: sendsOriginalImagesToAITemporarily
                     )
                 }
@@ -181,12 +178,12 @@ struct ChatView: View {
                 },
                 onCancel: {
                     KeyboardDismissHelper.dismissKeyboard()
-                    detailViewModel.cancelCurrentGeneration()
+                    detailViewModel.delivery.cancelCurrentGeneration(in: currentThreadID)
                 },
                 onSmallTaskTapped: { task in
                     KeyboardDismissHelper.dismissKeyboard()
-                    detailViewModel.startSmallTask(
-                        task,
+                    detailViewModel.delivery.startSmallTask(
+                        task, in: currentThreadID,
                         sendsOriginalImagesToAI: sendsOriginalImagesToAITemporarily
                     )
                 },
@@ -273,6 +270,7 @@ struct ChatView: View {
         baseLayout
             .navigationTitle(stateStore.selectedThread?.listDisplayTitle ?? L10n.text("chat.title"))
             .navigationBarTitleDisplayMode(.inline)
+            .navigationBarBackButtonHidden(onClose != nil && leadingAction != nil)
             .navigationDestination(item: $messageNavigationCoordinator.activeSmallTaskPayload) { payload in
                 SmallTaskDetailView(
                     viewModel: aiSettingsViewModel,
@@ -319,7 +317,7 @@ struct ChatView: View {
                     medicalQueryAPI: detailViewModel.sparkMedicalQueryAPI,
                     fileTransferService: detailViewModel.attachmentFileTransferService,
                     notificationClient: detailViewModel.chatNotificationClient,
-                    cachedCompleteData: detailViewModel.cachedMemberCompleteData,
+                    cachedCompleteData: detailViewModel.delivery.cachedMemberCompleteData,
                     onDraftUpdated: { updatedItem in
                         guard let message = messageForNavigation(clientMessageID: context.messageClientID) else { return }
                         Task {
@@ -357,10 +355,8 @@ struct ChatView: View {
                     .navigationTitle("授权详情")
                 }
             }
-            .safeAreaInset(edge: .bottom) {
-                composerChrome
-            }
-        //            .ignoresSafeArea(.container, edges: .bottom)
+            .toolbarBackground(Color(uiColor: .systemBackground), for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .overlay(alignment: .bottom) {
                 parameterOverlay
                 
@@ -369,7 +365,7 @@ struct ChatView: View {
                 if let onClose, let leadingAction {
                     ToolbarItem(placement: .topBarLeading) {
                         Button {
-                            if stateStore.isSending {
+                            if stateStore.isGenerating(in: currentThreadID) {
                                 showCloseChatConfirmation = true
                             } else {
                                 onClose()
@@ -418,7 +414,7 @@ struct ChatView: View {
                             Image(systemName: "plus.bubble")
                         }
                     }
-                    .disabled(isCreatingThreadInDetail || stateStore.isSending)
+                    .disabled(isCreatingThreadInDetail)
                     .accessibilityLabel(L10n.text("chat.thread.new", fallback: "新建对话"))
 #if DEBUG
                     Menu {
@@ -569,13 +565,15 @@ struct ChatView: View {
                     module: .general
                 )
                 listViewModel.selectThread(id)
+                await detailViewModel.timeline.open(id, session: timelineSession)
+                guard !Task.isCancelled, currentThreadID == id else { return }
                 if let initialModel = await detailViewModel.refreshChatModelPicker(for: id) {
                     if stateStore.composerDraft(for: id).runtimeFlags.selectedChatModelName == nil {
                         stateStore.setSelectedChatModelName(initialModel, for: id)
                     }
                 }
                 await detailViewModel.refreshThreadImageDeliveryMode(for: id)
-                await detailViewModel.loadMessagesIfNeeded(for: id, lockBottomViewport: true)
+                guard !Task.isCancelled, currentThreadID == id else { return }
                 logger.info(
                     "chat.detail.thread_switch.messages_loaded thread=\(String(id.uuidString.prefix(8))) count=\(stateStore.persistedMessages(for: id).count)",
                     module: .general
@@ -640,6 +638,7 @@ struct ChatView: View {
                     ),
                     role: .cancel
                 ) {}
+                Button(L10n.text("chat.close.keep_generating", fallback: "返回，继续生成")) { onClose?() }
                 Button(
                     L10n.text(
                         "chat.health_resource_conversation.close.stop",
@@ -647,21 +646,21 @@ struct ChatView: View {
                     ),
                     role: .destructive
                 ) {
-                    detailViewModel.cancelCurrentGeneration()
+                    detailViewModel.delivery.cancelCurrentGeneration(in: currentThreadID)
                     onClose?()
                 }
             } message: {
                 Text(
                     L10n.text(
                         "chat.health_resource_conversation.close.message",
-                        fallback: "当前回答仍在生成，停止后将关闭全屏对话。"
+                        fallback: "回答仍在生成。返回后可以在应用内继续生成，也可以停止回答。"
                     )
                 )
             }
             .alert(L10n.text("chat.management.clear_confirm_title"), isPresented: $showClearChatConfirmation) {
                 Button(L10n.text("common.cancel"), role: .cancel) {}
                 Button(L10n.text("chat.management.clear_action"), role: .destructive) {
-                    Task { await detailViewModel.clearMessages(for: currentThreadID) }
+                    Task { await detailViewModel.delivery.clearMessages(for: currentThreadID) }
                 }
             } message: {
                 Text(L10n.text("chat.management.clear_confirm_message"))
@@ -748,57 +747,27 @@ struct ChatView: View {
     
     @ViewBuilder
     private var messageList: some View {
-        switch aiSettingsViewModel.snapshot.chatConversationUIPreferences.architecture {
-        case .uiKit:
-            ChatConversationMessageListContainer(
-                threadID: currentThreadID,
-                stateStore: stateStore,
-                detailViewModel: detailViewModel,
-                aiSettingsViewModel: aiSettingsViewModel,
-                knowledgeDependencies: knowledgeDependencies,
-                knowledgeViewModel: knowledgeViewModel,
-                uiStateStore: uiStateStore,
-                speechHelper: speechHelper,
-                memberContextStore: homeViewModel.memberContextStoreForBinding,
-                navigationCoordinator: messageNavigationCoordinator,
-                taskManager: taskManager,
-                logger: logger,
-                actionStateHandle: actionStateHandle,
-                conversationAppearance: aiSettingsViewModel.snapshot.chatConversationAppearance,
-                visibleMessages: visibleMessages,
-                hasMoreMessages: hasMoreMessages,
-                isLoadingMoreMessages: isLoadingMoreMessages,
-                lockBottomViewport: stateStore.isBottomViewportLocked(for: currentThreadID),
-                scrollToBottomRequestGeneration: stateStore.scrollToBottomRequestGeneration(for: currentThreadID),
-                guideHomeDestinationBuilder: guideHomeDestinationBuilder
-            )
-        case .swiftUI:
-            ChatSwiftUIConversationView(
-                threadID: currentThreadID,
-                stateStore: stateStore,
-                detailViewModel: detailViewModel,
-                aiSettingsViewModel: aiSettingsViewModel,
-                knowledgeDependencies: knowledgeDependencies,
-                knowledgeViewModel: knowledgeViewModel,
-                uiStateStore: uiStateStore,
-                speechHelper: speechHelper,
-                memberContextStore: homeViewModel.memberContextStoreForBinding,
-                navigationCoordinator: messageNavigationCoordinator,
-                taskManager: taskManager,
-                logger: logger,
-                actionStateHandle: actionStateHandle,
-                conversationAppearance: aiSettingsViewModel.snapshot.chatConversationAppearance,
-                uiPreferences: aiSettingsViewModel.snapshot.chatConversationUIPreferences,
-                visibleMessages: visibleMessages,
-                hasMoreMessages: hasMoreMessages,
-                isLoadingMoreMessages: isLoadingMoreMessages,
-                lockBottomViewport: stateStore.isBottomViewportLocked(for: currentThreadID),
-                scrollToBottomRequestGeneration: stateStore.scrollToBottomRequestGeneration(for: currentThreadID),
-                guideHomeDestinationBuilder: guideHomeDestinationBuilder
-            )
-        }
+        ChatSwiftUIConversationView(
+            threadID: currentThreadID,
+            stateStore: stateStore,
+            detailViewModel: detailViewModel,
+            aiSettingsViewModel: aiSettingsViewModel,
+            knowledgeDependencies: knowledgeDependencies,
+            knowledgeViewModel: knowledgeViewModel,
+            uiStateStore: uiStateStore,
+            speechHelper: speechHelper,
+            memberContextStore: homeViewModel.memberContextStoreForBinding,
+            navigationCoordinator: messageNavigationCoordinator,
+            taskManager: taskManager,
+            logger: logger,
+            actionStateHandle: actionStateHandle,
+            conversationAppearance: aiSettingsViewModel.snapshot.chatConversationAppearance,
+            timeline: stateStore.timeline,
+            activeRunID: stateStore.runs[currentThreadID]?.id,
+            guideHomeDestinationBuilder: guideHomeDestinationBuilder
+        )
     }
-    
+
     private func messageForNavigation(clientMessageID: UUID) -> ChatMessage? {
         visibleMessages.first { $0.clientMessageID == clientMessageID }
     }
@@ -1025,12 +994,12 @@ struct ChatView: View {
     }
     
     private func sendCurrentDraftIfChatModelAvailable() {
-        KeyboardDismissHelper.dismissKeyboard()
         guard detailViewModel.chatScenarioModels.isEmpty == false else {
             showNoAvailableChatModelAlert = true
             return
         }
-        detailViewModel.startSendingCurrentDraft(
+        detailViewModel.delivery.startSendingCurrentDraft(
+            in: currentThreadID,
             sendsOriginalImagesToAI: sendsOriginalImagesToAITemporarily
         )
     }
@@ -1104,14 +1073,13 @@ struct ChatView: View {
     private func createThreadInsideCurrentChat() async {
         // 防重入：创建中/发送中直接忽略，避免连点产生多个 thread
         guard isCreatingThreadInDetail == false else { return }
-        guard stateStore.isSending == false else { return }
         let oldThreadID = currentThreadID
         isCreatingThreadInDetail = true
         detailThreadCreationError = nil
         defer { isCreatingThreadInDetail = false }
         
         logger.info(
-            "chat.detail.new_thread_button.tap current=\(String(oldThreadID.uuidString.prefix(8))) isSending=\(stateStore.isSending)",
+            "chat.detail.new_thread_button.tap current=\(String(oldThreadID.uuidString.prefix(8))) isSending=\(stateStore.isGenerating(in: currentThreadID))",
             module: .general
         )
         
@@ -1165,97 +1133,14 @@ struct ChatView: View {
     }
     
     private func logDebugInfo() {
-        let messages = stateStore.conversationListItems(for: currentThreadID)
+        let messages = stateStore.persistedMessages(for: currentThreadID)
         let userMessages = messages.filter { $0.role == .user }.count
         let assistantMessages = messages.filter { $0.role == .assistant }.count
-        let thread = stateStore.threadItems.first(where: { $0.id == currentThreadID })?.thread
-        let modelName = thread?.currentModelName?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let selectedModel = (modelName?.isEmpty == false) ? modelName! : "未设置"
-        let summary = """
-        ChatView 对话调试信息:
-        - ThreadID: \(currentThreadID.uuidString)
-        - 标题: \(thread?.listDisplayTitle ?? L10n.text("chat.default_thread_title"))
-        - 选择模型: \(selectedModel)
-        - 消息总数: \(messages.count) (用户: \(userMessages), 助手: \(assistantMessages))
-        - 参数: temperature=\(thread?.temperature ?? 0), topP=\(thread?.topP ?? 0), maxTokens=\(thread?.maxTokens ?? 0), maxMessages=\(thread?.maxMessages ?? 0)
-        - 图片送达方式(本会话): \(thread?.imageDeliveryMode.rawValue ?? "-")
-        - 是否正在发送: \(stateStore.isSending)
-        - 最后错误: \(stateStore.errorMessage(for: currentThreadID) ?? "无")
-        """
-        logger.debug(summary, module: .general)
-        
-        let iso: (Date) -> String = { ChatCodableDateCodec.encodeISO8601Microseconds($0) }
-        let sortedMessages = messages.sorted { lhs, rhs in
-            if lhs.createdAt != rhs.createdAt { return lhs.createdAt < rhs.createdAt }
-            if lhs.role != rhs.role { return Self.roleSortOrder(lhs.role) < Self.roleSortOrder(rhs.role) }
-            return lhs.clientMessageID.uuidString < rhs.clientMessageID.uuidString
-        }
-        let payload: [[String: Any]] = sortedMessages.map { message in
-            let attachments = message.blocks
-                .filter { $0.kind == .imageGallery || $0.kind == .fileAttachments }
-                .flatMap(\.attachments)
-            let contentPreview = message.blocks
-                .compactMap(\.text)
-                .joined(separator: "\n")
-            var row: [String: Any] = [
-                "id": message.id.uuidString,
-                "client_message_id": message.clientMessageID.uuidString,
-                "role": message.role.rawValue,
-                "delivery_state": message.deliveryState.rawValue,
-                "created_at": iso(message.createdAt),
-                "content_preview": String(contentPreview.prefix(300)),
-                "attachments_count": attachments.count,
-                "blocks_count": message.blocks.count
-            ]
-            if let attachmentsObject = encodableToJSONObject(attachments) {
-                row["attachments"] = attachmentsObject
-            }
-            if let blocksObject = encodableToJSONObject(message.blocks) {
-                row["blocks"] = blocksObject
-            }
-            if let deepThought = message.blocks.last(where: { $0.kind == .deepThought })?.deepThoughtCard,
-               let reasoning = deepThought.reasoningContent,
-               reasoning.isEmpty == false {
-                row["reasoning_preview"] = String(reasoning.suffix(200))
-            }
-            if let model = message.modelName, model.isEmpty == false {
-                row["model_name"] = model
-            }
-            return row
-        }
-        let exportData: [String: Any] = [
-            "thread_id": currentThreadID.uuidString,
-            "title": thread?.listDisplayTitle ?? "",
-            "debug_time": iso(Date()),
-            "messages": payload
-        ]
-        if let data = try? JSONSerialization.data(withJSONObject: exportData, options: [.prettyPrinted]),
-           let json = String(data: data, encoding: .utf8) {
-            logger.debug("ChatView 对话内容 JSON:\n\(json)", module: .general)
-        } else {
-            logger.warning("ChatView 对话内容序列化为 JSON 失败", module: .general)
-        }
+        logger.debug(
+            "Chat visible rows=\(messages.count), users=\(userMessages), assistants=\(assistantMessages), generating=\(stateStore.isGenerating(in: currentThreadID)), hasMore=\(stateStore.timeline[currentThreadID].hasEarlier)",
+            module: .general
+        )
     }
-    
-    private func encodableToJSONObject<T: Encodable>(_ value: T) -> Any? {
-        let encoder = JSONEncoder.default
-        encoder.dateEncodingStrategy = .custom { date, enc in
-            var container = enc.singleValueContainer()
-            try container.encode(ChatCodableDateCodec.encodeISO8601Microseconds(date))
-        }
-        guard let data = try? encoder.encode(value) else { return nil }
-        return try? JSONSerialization.jsonObject(with: data)
-    }
-
-    /// 相同时间戳时的角色兜底排序：system < user < assistant（与 Web 侧消息显示顺序一致）。
-    private static func roleSortOrder(_ role: ChatMessageRole) -> Int {
-        switch role {
-        case .system: return 0
-        case .user: return 1
-        case .assistant: return 2
-        }
-    }
-    
 }
 
 /// 对话列表内的健康设备管理 sheet，复用设备模块已有的成员与绑定管理流程。
@@ -1268,116 +1153,5 @@ private struct ChatGuideAddDeviceSheet: View {
     
     var body: some View {
         MyDevicesView(memberContextStore: memberContextStore)
-    }
-}
-
-/// 消息列表容器：缓存 refresh coordinator，避免 Representable 存储 async closure。
-private struct ChatConversationMessageListContainer: View {
-    let threadID: UUID
-    @ObservedObject var stateStore: ChatStateStore
-    @ObservedObject var detailViewModel: ChatDetailViewModel
-    @ObservedObject var aiSettingsViewModel: AISettingsViewModel
-    let knowledgeDependencies: KnowledgeFeatureDependencies
-    @ObservedObject var knowledgeViewModel: KnowledgeLibraryViewModel
-    @ObservedObject var uiStateStore: ChatMessageUIStateStore
-    @ObservedObject var speechHelper: ChatSpeechHelper
-    @ObservedObject var memberContextStore: MemberContextStore
-    @ObservedObject var navigationCoordinator: ChatMessageNavigationCoordinator
-    let taskManager: TaskManager
-    let logger: Logger
-    let actionStateHandle: ChatMessageActionStateHandle
-    let conversationAppearance: ChatConversationAppearancePreferences
-    let visibleMessages: [ChatMessage]
-    let hasMoreMessages: Bool
-    let isLoadingMoreMessages: Bool
-    let lockBottomViewport: Bool
-    let scrollToBottomRequestGeneration: UInt64
-    var guideHomeDestinationBuilder: ChatGuideHomeDestinationBuilder? = nil
-    
-    @StateObject private var refreshCoordinator: ConversationMessageListRefreshCoordinator
-    
-    init(
-        threadID: UUID,
-        stateStore: ChatStateStore,
-        detailViewModel: ChatDetailViewModel,
-        aiSettingsViewModel: AISettingsViewModel,
-        knowledgeDependencies: KnowledgeFeatureDependencies,
-        knowledgeViewModel: KnowledgeLibraryViewModel,
-        uiStateStore: ChatMessageUIStateStore,
-        speechHelper: ChatSpeechHelper,
-        memberContextStore: MemberContextStore,
-        navigationCoordinator: ChatMessageNavigationCoordinator,
-        taskManager: TaskManager,
-        logger: Logger,
-        actionStateHandle: ChatMessageActionStateHandle,
-        conversationAppearance: ChatConversationAppearancePreferences,
-        visibleMessages: [ChatMessage],
-        hasMoreMessages: Bool,
-        isLoadingMoreMessages: Bool,
-        lockBottomViewport: Bool,
-        scrollToBottomRequestGeneration: UInt64,
-        guideHomeDestinationBuilder: ChatGuideHomeDestinationBuilder? = nil
-    ) {
-        self.threadID = threadID
-        self.stateStore = stateStore
-        self.detailViewModel = detailViewModel
-        self.aiSettingsViewModel = aiSettingsViewModel
-        self.knowledgeDependencies = knowledgeDependencies
-        self.knowledgeViewModel = knowledgeViewModel
-        self.uiStateStore = uiStateStore
-        self.speechHelper = speechHelper
-        self.memberContextStore = memberContextStore
-        self.navigationCoordinator = navigationCoordinator
-        self.taskManager = taskManager
-        self.logger = logger
-        self.actionStateHandle = actionStateHandle
-        self.conversationAppearance = conversationAppearance
-        self.visibleMessages = visibleMessages
-        self.hasMoreMessages = hasMoreMessages
-        self.isLoadingMoreMessages = isLoadingMoreMessages
-        self.lockBottomViewport = lockBottomViewport
-        self.scrollToBottomRequestGeneration = scrollToBottomRequestGeneration
-        self.guideHomeDestinationBuilder = guideHomeDestinationBuilder
-        _refreshCoordinator = StateObject(
-            wrappedValue: ConversationMessageListRefreshCoordinator(
-                threadID: threadID,
-                detailViewModel: detailViewModel
-            )
-        )
-    }
-    
-    var body: some View {
-        ConversationMessageListRepresentable(
-            threadID: threadID,
-            stateStore: stateStore,
-            detailViewModel: detailViewModel,
-            aiSettingsViewModel: aiSettingsViewModel,
-            knowledgeDependencies: knowledgeDependencies,
-            knowledgeViewModel: knowledgeViewModel,
-            uiStateStore: uiStateStore,
-            speechHelper: speechHelper,
-            memberContextStore: memberContextStore,
-            navigationCoordinator: navigationCoordinator,
-            taskManager: taskManager,
-            logger: logger,
-            actionStateHandle: actionStateHandle,
-            conversationAppearance: conversationAppearance,
-            visibleMessages: visibleMessages,
-            hasMoreMessages: hasMoreMessages,
-            isLoadingMoreMessages: isLoadingMoreMessages,
-            lockBottomViewport: lockBottomViewport,
-            scrollToBottomRequestGeneration: scrollToBottomRequestGeneration,
-            guideHomeDestinationBuilder: guideHomeDestinationBuilder,
-            onCommand: { command in
-                switch command {
-                case .loadMore:
-                    Task { await detailViewModel.loadMoreMessages(for: threadID) }
-                }
-            },
-            refreshHandler: refreshCoordinator,
-            conversationListLayoutNonce: refreshCoordinator.layoutNonce
-        )
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .chatScrollDismissesKeyboardInteractively()
     }
 }

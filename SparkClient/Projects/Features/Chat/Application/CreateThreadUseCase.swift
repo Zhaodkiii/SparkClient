@@ -21,9 +21,9 @@ struct CreateThreadUseCase: Sendable {
         self.logger = logger
     }
 
-    func execute(memberID: Int? = nil, title: String) async -> ChatThread {
+    func execute(memberID: Int? = nil, title: String) async throws -> ChatThread {
         let snapshot = await aiConfigCenter.currentSnapshot()
-        let thread = await repository.createThread(
+        let thread = try await repository.createThread(
             memberID: memberID,
             title: title,
             imageDeliveryModeRaw: snapshot.defaultThreadImageDeliveryModeRaw,

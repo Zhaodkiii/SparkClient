@@ -48,15 +48,18 @@ extension ToolHub {
             ?? invocation.arguments["businessID"]
             ?? ""
         ).trimmingCharacters(in: .whitespacesAndNewlines)
-        let requestedTaskType = resolveRequestedTaskType(
-            explicitTaskType: explicitTaskType,
-            businessType: businessType,
-            extracted: extracted
-        )
+        guard let taskType = extracted.supportedTaskType(explicit: explicitTaskType) else {
+            return ToolExecutionResult(
+                toolName: SparkToolName.generateTask,
+                outputText: #"{"ok":false,"error":"unsupported_task_type","instruction":"No card was created. Offer a text suggestion only. Do not reclassify as medical."}"#,
+                sensitive: false,
+                shouldBypassModel: false
+            )
+        }
         let similarTasks = findSimilarTasks(
             existing: existingTasks,
             extracted: extracted,
-            taskTypeOverride: requestedTaskType,
+            type: taskType,
             businessType: businessType,
             businessID: businessID
         )
@@ -87,15 +90,14 @@ extension ToolHub {
         }
 
         let now = Date()
-        let taskType = requestedTaskType
         let startAt = parseISODate(extracted.timeInfo.startTime) ?? now
         let repeatType = mapRepeatType(period: extracted.timeInfo.period, frequency: extracted.timeInfo.frequency)
         let dueAt = resolveDueDate(startAt: startAt, repeatType: repeatType)
         let priority: HealthTask.Priority = .medium
         let resolvedTitle = nonEmptyTaskToolText(invocation.arguments["title"])
-            ?? makeTaskTitle(extracted: extracted, type: taskType)
+            ?? extracted.previewTitle ?? taskTypeText(taskType)
         let resolvedDescription = nonEmptyTaskToolText(invocation.arguments["description"])
-            ?? makeTaskDescription(extracted: extracted, type: taskType)
+            ?? userInput
         let resolvedBusinessType = businessType.isEmpty ? "ai_task_generation" : businessType
         let resolvedBusinessID = businessID
 

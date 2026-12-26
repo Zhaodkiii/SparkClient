@@ -181,13 +181,17 @@ struct MedicationsListPage: View {
     }
 
     /// 页面生命周期监听容器（出现、数据变更回调）
-    private var contentWithLifecycle: some View {
+    private var contentWithFilter: some View {
         contentChrome
             .onAppear(perform: logAppear)
             // 筛选标签切换监听
             .onChange(of: selectedFilter, perform: handleFilterChange)
             // 外部同步数据变更监听，同步至本地State（归档列表不使用首页缓存）
             .onChange(of: completeData?.medicineBoxes ?? [], perform: handleMedicineBoxesChange)
+    }
+
+    private var contentWithLifecycle: some View {
+        contentWithFilter
             .onChange(of: completeData?.prescriptions ?? []) { newValue in
                 guard archiveMode == .active else { return }
                 handlePrescriptionsChange(newValue)

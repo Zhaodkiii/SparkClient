@@ -130,6 +130,7 @@ final class AccountSessionRuntime {
             clearExternalMedicalImport()
         }
         mode = .account(accountID)
+        await chatSyncSupervisor.startRealtimeSync(accountID: accountID)
         await knowledgeSyncSupervisor.startForAccount(accountID: accountID)
         await memorySyncSupervisor.startForAccount(accountID: accountID)
         logger.info("账号运行时：账号切换完成 accountID=\(accountID)", module: .auth)

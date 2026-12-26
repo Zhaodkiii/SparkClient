@@ -163,7 +163,7 @@ struct ChatComposerRuntimeTogglesRow: View {
                     .scaleEffect(expandedToggle == .tools ? 0.86 : 1)
             }
             .buttonStyle(.plain)
-            .disabled(stateStore.isSending)
+            .disabled(stateStore.isGenerating(in: threadID))
 
             if flags.useTools {
                 NavigationLink {
@@ -179,7 +179,7 @@ struct ChatComposerRuntimeTogglesRow: View {
                         .foregroundStyle(Color(uiColor: .systemBrown))
                         .padding(.trailing, 12)
                 }
-                .disabled(stateStore.isSending)
+                .disabled(stateStore.isGenerating(in: threadID))
                 .transition(.opacity.combined(with: .move(edge: .leading)))
             } else if expandedToggle == .tools {
                 Text(L10n.text("common.tools"))
@@ -223,7 +223,7 @@ struct ChatComposerRuntimeTogglesRow: View {
             }
         }
         .buttonStyle(.plain)
-        .disabled(stateStore.isSending)
+        .disabled(stateStore.isGenerating(in: threadID))
         .background(bgKnowledge)
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(
@@ -258,7 +258,7 @@ struct ChatComposerRuntimeTogglesRow: View {
             }
         }
         .buttonStyle(.plain)
-        .disabled(stateStore.isSending)
+        .disabled(stateStore.isGenerating(in: threadID))
         .background(bgSearch)
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(
@@ -297,7 +297,7 @@ struct ChatComposerRuntimeTogglesRow: View {
             }
         }
         .buttonStyle(.plain)
-        .disabled(stateStore.isSending)
+        .disabled(stateStore.isGenerating(in: threadID))
         .background(bgReasoning)
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(
@@ -345,7 +345,7 @@ struct ChatComposerRuntimeTogglesRow: View {
             }
         }
         .buttonStyle(.plain)
-        .disabled(stateStore.isSending)
+        .disabled(stateStore.isGenerating(in: threadID))
         .background(bgMemberProfile)
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(

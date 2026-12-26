@@ -9,14 +9,14 @@ struct ToolPreviewSheet: View {
     let onClearRenderContext: () -> Void
 
     private var resolvedMessage: ChatMessage? {
-        stateStore.conversationListItems(for: prompt.threadID)
+        stateStore.persistedMessages(for: prompt.threadID)
             .first { $0.clientMessageID == prompt.sourceClientMessageID }
     }
 
     private var orderedRelatedBlocks: [ChatMessageBlock] {
         let msg = resolvedMessage ?? renderContext?.message
         guard let msg else { return [] }
-        let byId = Dictionary(uniqueKeysWithValues: msg.blocks.map { ($0.id, $0) })
+        let byId = Dictionary(msg.blocks.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
         return prompt.relatedBlockIDs.compactMap { byId[$0] }
     }
 
@@ -52,33 +52,7 @@ struct ToolPreviewSheet: View {
         CompatibleNavigationContainer(legacyStackStyle: true) {
             AdaptiveToolSheetScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    ToolSheetSection {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(prompt.toolName)
-                                .font(.headline)
-                            if let tid = prompt.toolCallID, tid.isEmpty == false {
-                                Text("tool_call_id: \(tid)")
-                                    .font(.caption.monospaced())
-                                    .foregroundStyle(.secondary)
-                                    .textSelection(.enabled)
-                            }
-                        }
-                    }
-
-                    if let argsDisplay = toolArgumentsDisplay {
-                        ToolSheetSection {
-                            Text(L10n.text("chat.bubble.tool.arguments", fallback: "调用参数"))
-                                .font(.subheadline.weight(.semibold))
-                            ToolLargeTextPreview(display: argsDisplay)
-                        }
-                    }
-
-                    ToolSheetSection {
-                        Text(L10n.text("chat.bubble.tool.output", fallback: "输出"))
-                            .font(.subheadline.weight(.semibold))
-                        ToolLargeTextPreview(display: toolContentDisplay)
-                    }
-
+                    Text(prompt.toolName).font(.headline)
                     if orderedRelatedBlocks.isEmpty == false, let ctx = contextForCards {
                         ToolSheetSection {
                             Text(L10n.text("chat.tool_preview.related", fallback: "关联内容"))
@@ -88,6 +62,23 @@ struct ToolPreviewSheet: View {
                                     block.render(context: ctx)
                                 }
                             }
+                        }
+                    }
+                    ToolSheetSection {
+                        DisclosureGroup(L10n.text("chat.tool_preview.technical")) {
+                            VStack(alignment: .leading, spacing: 12) {
+                                if let tid = prompt.toolCallID, !tid.isEmpty {
+                                    Text(tid).font(.caption.monospaced()).textSelection(.enabled)
+                                }
+                                if let args = toolArgumentsDisplay {
+                                    Text(L10n.text("chat.bubble.tool.arguments")).font(.subheadline.bold())
+                                    ToolLargeTextPreview(display: args)
+                                }
+                                Text(L10n.text("chat.bubble.tool.output")).font(.subheadline.bold())
+                                ToolLargeTextPreview(display: toolContentDisplay)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, 8)
                         }
                     }
                 }

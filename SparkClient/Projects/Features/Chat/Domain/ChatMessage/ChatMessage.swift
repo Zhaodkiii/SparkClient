@@ -968,6 +968,7 @@ nonisolated struct ChatMessage: Identifiable, Codable, Equatable, Sendable {
     let isTombstone: Bool
     let modelName: String?
     let usageSummary: ChatMessageUsageSummary?
+    let syncSequence: Int64?
 
     nonisolated var threadID: UUID { threadId }
     nonisolated var clientMessageID: UUID { clientMessageId }
@@ -985,7 +986,8 @@ nonisolated struct ChatMessage: Identifiable, Codable, Equatable, Sendable {
         serverUpdatedAt: Date? = nil,
         isTombstone: Bool = false,
         modelName: String? = nil,
-        usageSummary: ChatMessageUsageSummary? = nil
+        usageSummary: ChatMessageUsageSummary? = nil,
+        syncSequence: Int64? = nil
     ) {
         self.id = id
         self.threadId = threadID
@@ -999,6 +1001,7 @@ nonisolated struct ChatMessage: Identifiable, Codable, Equatable, Sendable {
         self.isTombstone = isTombstone
         self.modelName = modelName
         self.usageSummary = usageSummary
+        self.syncSequence = syncSequence
     }
 
 }
@@ -1017,7 +1020,8 @@ extension ChatMessage {
             serverUpdatedAt: serverUpdatedAt,
             isTombstone: isTombstone,
             modelName: modelName,
-            usageSummary: usageSummary
+            usageSummary: usageSummary,
+            syncSequence: syncSequence
         )
     }
 
@@ -1051,7 +1055,8 @@ extension ChatMessage {
             serverUpdatedAt: serverUpdatedAt,
             isTombstone: isTombstone,
             modelName: modelName,
-            usageSummary: usageSummary
+            usageSummary: usageSummary,
+            syncSequence: syncSequence
         )
     }
 
@@ -1088,7 +1093,8 @@ extension ChatMessage {
             serverUpdatedAt: remote.serverUpdatedAt,
             isTombstone: remote.isTombstone,
             modelName: remote.modelName,
-            usageSummary: remote.usageSummary ?? usageSummary
+            usageSummary: remote.usageSummary ?? usageSummary,
+            syncSequence: remote.syncSequence ?? syncSequence
         )
     }
 
@@ -1173,26 +1179,19 @@ extension ChatMessageBlock {
     }
 }
 
-struct ChatThreadSnapshot: Sendable {
-    let thread: ChatThread
-    let messages: [ChatMessage]
-}
-
-struct ChatThreadListItem: Identifiable, Equatable, Sendable {
+nonisolated struct ChatThreadListItem: Identifiable, Equatable, Sendable {
     let id: UUID
     let thread: ChatThread
     let latestMessagePreview: String
     let latestMessageAt: Date
-    let unreadCount: Int
     let latestListImageAttachment: ChatAttachment?
-    /// 当前 Thread 下是否存在未删除的 user role 持久化消息。
-    /// - Note: 用于判定“未开始会话”。只由持久化事实（role == user && isTombstone == false）推导，
-    ///   不依赖预览文案、标题或引导卡片类型。
+    /// 已有用户消息，或尚未加载本地消息的已同步会话。用于避免误复用未知历史。
     let hasUserMessage: Bool
 }
 
 enum ChatFeatureError: LocalizedError {
     case emptyInput
+    case healthResourcesUnavailable
     case threadNotFound
     case syncFailed(String)
 
@@ -1200,6 +1199,8 @@ enum ChatFeatureError: LocalizedError {
         switch self {
         case .emptyInput:
             return "请输入消息后再发送。"
+        case .healthResourcesUnavailable:
+            return L10n.text("chat.ask_report.unavailable")
         case .threadNotFound:
             return "对话线程不存在，请重新创建。"
         case .syncFailed(let reason):

@@ -790,6 +790,7 @@ struct ChatOrchestrator: Sendable {
                 deliverMultimodalImages: deliverMultimodalImages,
                 sendsOriginalImagesToAI: sendsOriginalImagesToAI
             )
+            if chatMessage.role == .assistant, build.message.content?.isEmpty != false { continue }
             runtimeMessages.append(build.message)
             if let flags = build.userTurnFlags {
                 lastUserTurn = LastUserTurnComposition(
@@ -816,15 +817,21 @@ struct ChatOrchestrator: Sendable {
         let hasLocalOCRContext: Bool
     }
 
+    // Only replay the answer. Tool status, reasoning and consent UI are local
+    // presentation data, not assistant turns for the next completion.
+    nonisolated static func historyText(_ message: ChatMessage) -> String {
+        message.blocks.compactMap { block in
+            if message.role == .assistant && block.kind != .text { return nil }
+            return block.text
+        }.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     private func buildRuntimeMessage(
         from message: ChatMessage,
         deliverMultimodalImages: Bool,
         sendsOriginalImagesToAI: Bool
     ) async -> RuntimeMessageBuild {
-        let messageText = message.blocks
-            .compactMap(\.text)
-            .joined(separator: "\n")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let messageText = Self.historyText(message)
         let messageAttachments = message.blocks
             .filter { $0.kind == .imageGallery || $0.kind == .fileAttachments }
             .flatMap(\.attachments)

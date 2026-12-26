@@ -110,15 +110,6 @@ struct IOS26HomeDashboardActionHandler {
     }
 
     private func createChatThread(mode: ChatQuickStartMode, source: String) async -> UUID? {
-        guard let threadID = await chatListViewModel.createQuickStartThread(
-            mode: mode,
-            source: source
-        ) else {
-            if let error = chatListViewModel.quickStartCreationError {
-                notificationClient.error(error, title: mode.title, source: "ios26_home")
-            }
-            return nil
-        }
-        return threadID
+        await chatListViewModel.createQuickStartThread(mode: mode, source: source)
     }
 }

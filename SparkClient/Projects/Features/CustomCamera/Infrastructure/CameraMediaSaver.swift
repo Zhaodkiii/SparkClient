@@ -2,13 +2,13 @@ import Photos
 import UIKit
 
 enum CameraMediaSaver {
-    static func saveImage(_ image: UIImage, completion: @escaping @Sendable (Result<Void, Error>) -> Void) {
+    static func saveImage(_ image: UIImage, completion: @escaping @MainActor @Sendable (Result<Void, Error>) -> Void) {
         saveMedia(completion: completion) {
             _ = PHAssetChangeRequest.creationRequestForAsset(from: image)
         }
     }
 
-    static func saveVideo(_ url: URL, completion: @escaping @Sendable (Result<Void, Error>) -> Void) {
+    static func saveVideo(_ url: URL, completion: @escaping @MainActor @Sendable (Result<Void, Error>) -> Void) {
         guard FileManager.default.fileExists(atPath: url.path) else {
             DispatchQueue.main.async {
                 completion(.failure(CameraMediaSaverError.missingVideoFile))
@@ -22,7 +22,7 @@ enum CameraMediaSaver {
     }
 
     private static func saveMedia(
-        completion: @escaping @Sendable (Result<Void, Error>) -> Void,
+        completion: @escaping @MainActor @Sendable (Result<Void, Error>) -> Void,
         performChange: @escaping @Sendable () -> Void
     ) {
         requestAddOnlyAuthorization { authorizationResult in

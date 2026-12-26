@@ -20,7 +20,6 @@ struct CardActionSnapshot: Codable, Equatable, Sendable {
 /// - 避免 View 层散落大量 `@State`，减少状态同步错误。
 @MainActor
 final class ChatMessageUIStateStore: ObservableObject {
-    @Published private(set) var deletedMessageIDs: Set<UUID> = []
     @Published private(set) var translatedTexts: [UUID: String] = [:]
     @Published private(set) var isTranslatingMessageIDs: Set<UUID> = []
     @Published private(set) var mathModeMessageIDs: Set<UUID> = []
@@ -33,8 +32,6 @@ final class ChatMessageUIStateStore: ObservableObject {
     @Published private(set) var ignoredTaskCardIDs: Set<Int> = []
     @Published private(set) var createdTaskCardIDs: Set<Int> = []
 
-    func isDeleted(_ id: UUID) -> Bool { deletedMessageIDs.contains(id) }
-    func markDeleted(_ id: UUID) { deletedMessageIDs.insert(id) }
 
     func translatedText(for id: UUID) -> String? { translatedTexts[id] }
     func setTranslatedText(_ value: String?, for id: UUID) { translatedTexts[id] = value }

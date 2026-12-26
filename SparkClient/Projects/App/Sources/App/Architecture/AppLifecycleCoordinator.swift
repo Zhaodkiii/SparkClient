@@ -47,6 +47,11 @@ final class AppLifecycleCoordinator: ObservableObject {
         logger.info("AppLifecycleCoordinator 已初始化", module: .general)
     }
 
+    func networkRecovered() async {
+        guard case .signedIn(let session) = sessionState, preparedAccountID == session.accountID else { return }
+        await container.chatSyncSupervisor.networkRecovered()
+    }
+
     func bootstrapLaunchAfterNetworkEvaluation(hasEvaluatedPath: Bool, isNetworkSatisfied: Bool) async {
         guard hasEvaluatedPath else { return }
         guard isNetworkSatisfied else {

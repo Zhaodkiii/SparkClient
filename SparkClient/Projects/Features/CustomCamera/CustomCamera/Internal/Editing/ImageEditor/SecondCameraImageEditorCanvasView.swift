@@ -143,8 +143,8 @@ private class SecondCameraEditorTextFrameLayer: CAShapeLayer {
         bounds.insetBy(dx: SecondCameraEditorTextFrameLayer.circleRadius, dy: 0)
     }
 
-    nonisolated(unsafe) private lazy var leftCircleLayer = SecondCameraEditorTextFrameLayer.createCircleLayer()
-    nonisolated(unsafe) private lazy var rightCircleLayer = SecondCameraEditorTextFrameLayer.createCircleLayer()
+    nonisolated(unsafe) private let leftCircleLayer = SecondCameraEditorTextFrameLayer.createCircleLayer()
+    nonisolated(unsafe) private let rightCircleLayer = SecondCameraEditorTextFrameLayer.createCircleLayer()
     nonisolated private static func createCircleLayer() -> CAShapeLayer {
         let layer = CAShapeLayer()
         layer.bounds = CGRect(origin: .zero, size: CGSize(square: circleRadius * 2))

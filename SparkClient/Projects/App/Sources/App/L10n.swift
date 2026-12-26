@@ -6,11 +6,7 @@ nonisolated enum L10n {
     nonisolated static func text(_ key: String, fallback: String? = nil, comment: StaticString = "") -> String {
         _ = comment
 
-        for localization in preferredLocalizations() {
-            guard let bundlePath = Bundle.main.path(forResource: localization, ofType: "lproj"),
-                  let bundle = Bundle(path: bundlePath) else {
-                continue
-            }
+        for bundle in bundles {
             let value = bundle.localizedString(forKey: key, value: "__MISSING__", table: nil)
             if value != "__MISSING__" {
                 return value
@@ -46,24 +42,16 @@ nonisolated enum L10n {
         format("home.greeting", name)
     }
 
-    private nonisolated static func preferredLocalizations(locale: Locale = .current) -> [String] {
-        var ordered: [String] = []
-        let identifier = locale.identifier
-        let languageCode = locale.languageCode?.lowercased() ?? "en"
+    private static let bundles = preferredLocalizations().compactMap { localization -> Bundle? in
+        guard let path = Bundle.main.path(forResource: localization, ofType: "lproj") else { return nil }
+        return Bundle(path: path)
+    }
 
-        if identifier.hasPrefix("zh-Hans") || identifier.hasPrefix("zh_CN") || identifier.hasPrefix("zh-SG") {
-            ordered.append("zh-Hans")
-        } else if identifier.hasPrefix("zh-Hant") || identifier.hasPrefix("zh_TW") || identifier.hasPrefix("zh-HK") {
-            ordered.append("zh-Hant")
-        }
-
-        ordered.append(languageCode)
-        ordered.append("en")
-
-        var deduped: [String] = []
-        for item in ordered where deduped.contains(item) == false {
-            deduped.append(item)
-        }
-        return deduped
+    // The preferred language includes the script, even when the regional
+    // locale is only zh_SG. Resolve against the actual installed bundles.
+    private nonisolated static func preferredLocalizations() -> [String] {
+        let supported = Bundle.main.localizations.filter { $0 != "Base" }
+        let matches = Bundle.preferredLocalizations(from: supported, forPreferences: Locale.preferredLanguages)
+        return matches.contains("en") ? matches : matches + ["en"]
     }
 }

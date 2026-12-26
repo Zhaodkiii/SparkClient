@@ -109,7 +109,13 @@
 "onboarding.agent.templates.title" = "Health agent templates";
 "onboarding.agent.action.create_from_template" = "Create from template";
 "onboarding.start.title" = "All set";
-"onboarding.start.subtitle" = "Your member profile is ready. After entering Spark, you can upload medical documents, create knowledge bases, or start an AI conversation.";
+"onboarding.start.subtitle" = "Your health profile is ready.";
+"onboarding.start.members.title" = "Family profiles";
+"onboarding.start.members.subtitle" = "Organize health records by family member.";
+"onboarding.start.reports.title" = "AI report summaries";
+"onboarding.start.reports.subtitle" = "Upload a report to see key findings and flagged results.";
+"onboarding.start.medication.title" = "Medication tracking";
+"onboarding.start.medication.subtitle" = "Scan the packaging to identify and log a medication.";
 
 "home.title" = "Home";
 "home.loading" = "Loading dashboard…";
@@ -1134,6 +1140,14 @@
 "chat.thread.create_failed" = "Failed to create a new chat. Please try again later.";
 "chat.input.placeholder" = "Ask a health question";
 "chat.input.send" = "Send";
+"chat.close.keep_generating" = "Leave and keep generating";
+"chat.message.confirm_delete" = "Delete this message?";
+"chat.message.delete_synced" = "This will also delete the message on your other devices.";
+"chat.timeline.load_newer" = "Load newer messages";
+"chat.timeline.latest" = "Jump to the latest message";
+"chat.timeline.loading_older" = "Loading earlier messages";
+"chat.timeline.load_older" = "Load earlier messages";
+"chat.ask_report.unavailable" = "Unable to read the referenced health records. Check the family member and records, then try again.";
 "chat.input.stop" = "Stop generating";
 "chat.attachments.button" = "Add attachment";
 "chat.attachments.title" = "Add to message";
@@ -1262,7 +1276,7 @@
 "chat.management.clear_records" = "Clear chat records";
 "chat.management.clear_action" = "Clear";
 "chat.management.clear_confirm_title" = "Clear chat records?";
-"chat.management.clear_confirm_message" = "Only messages in this conversation will be cleared. Conversation parameter settings will be kept.";
+"chat.management.clear_confirm_message" = "This clears the conversation history on all your devices and keeps the conversation settings.";
 "chat.management.print_debug_info" = "Print debug info";
 "chat.system_message.menu" = "System message settings";
 "chat.system_message.nav_title" = "System Message";
@@ -1412,7 +1426,7 @@
 "chat.health_resource_conversation.close.title" = "Close conversation?";
 "chat.health_resource_conversation.close.continue" = "Continue conversation";
 "chat.health_resource_conversation.close.stop" = "Stop and close";
-"chat.health_resource_conversation.close.message" = "The answer is still being generated. Stop generation before closing the full-screen conversation.";
+"chat.health_resource_conversation.close.message" = "A response is in progress. You can leave it running in the app or stop it.";
 "chat.health_resource_conversation.action" = "Chat about this record";
 "chat.health_resource_conversation.action.hint" = "Open a conversation with the current health record attached";
 "chat.health_resource_conversation.invalid_resource" = "This health record is not available for conversation.";
@@ -4163,3 +4177,31 @@ Sex affects screening recommendations such as breast, cervical, and prostate exa
 "settings.subscription.syncing" = "Syncing your entitlement…";
 "settings.subscription.sync_pending" = "Your entitlement will retry when the network is available.";
 "settings.subscription.binding_required" = "Connecting to purchases. Please try again shortly.";
+"chat.task.generated" = "AI generated";
+"chat.progress.thinking" = "Thinking…";
+"chat.progress.tools" = "Using tools…";
+"chat.progress.reply" = "Writing…";
+"chat.progress.complete" = "Completed";
+"chat.progress.failed" = "Incomplete";
+"chat.progress.count" = "Tool calls: %d";
+"chat.route.driving" = "Driving";
+"chat.route.transit" = "Transit";
+"chat.tool_preview.technical" = "View inputs and output";
+"chat.step.visualization.title" = "Step data";
+"chat.energy.visualization.title" = "Energy data";
+"chat.nutrition_read.visualization.title" = "Nutrition data";
+"chat.step.daily_trend.title" = "Daily step trend";
+"chat.step.daily_comparison.title" = "Daily step comparison";
+"chat.energy.daily_trend.title" = "Daily energy trend";
+"chat.energy.daily_comparison.title" = "Daily energy comparison";
+"chat.health_metric.more_hours_format" = "%d more time periods";
+"chat.nutrition_read.total" = "Total";
+"chat.healthkit.write.attribution" = "After you confirm, this data can be written to the Health app on your iPhone via Apple HealthKit.";
+"chat.nutrition_read.read_only_hint" = "This card shows existing nutrition data. You can save AI-generated nutrition cards to Health after confirmation.";
+"medical_record.medicine_box.title" = "Medicine cabinet";
+
+"task.field.unspecified" = "Not specified";
+
+"task.preview.unavailable" = "This task card has changed. Return to the conversation to see its current status.";
+
+"task.detail.load_failed" = "Unable to load this task. Check your connection and member access.";

@@ -19,7 +19,9 @@ enum AppEnvironment: String, CaseIterable, Sendable {
     nonisolated var apiBaseURL: URL {
         switch self {
         case .debug:
-            return URL(string: "https://diary-dev.dreamwhale.top")!
+//            return URL(string: "https://diary-dev.dreamwhale.top")!
+            return URL(string: "https://api.dreamwhale.top")!
+
         case .staging:
             return URL(string: "https://api.dreamwhale.top")!
         case .production:

@@ -18,18 +18,21 @@ struct HealthResourceContextResolver {
 
         let localCache = cachedCompleteData?.memberId == memberID ? cachedCompleteData : nil
         var sections: [String] = []
+        var resolved = 0
         for (index, ref) in refs.enumerated() {
+            guard ref.memberID == memberID else { return "" }
             if let section = await recordService.aiContextSection(
                 ref: ref,
                 index: index + 1,
                 cachedCompleteData: ref.memberID == memberID ? localCache : nil
             ) {
+                resolved += 1
                 sections.append(section)
             } else {
                 sections.append("[\(index + 1)] \(ref.displayTitle)\n（资料暂不可用）")
             }
         }
-        guard sections.isEmpty == false else { return "" }
+        guard resolved > 0 else { return "" }
         return """
         【本轮用户引用的已保存健康资料（仅供解读，勿当作新上传附件）】
         \(sections.joined(separator: "\n\n"))

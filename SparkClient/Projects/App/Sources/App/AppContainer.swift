@@ -202,12 +202,6 @@ final class AppContainer {
     let bindUploadedFilesToMedicalBusinessUseCase: BindUploadedFilesToMedicalBusinessUseCase
     /// 拼接成员病历摘要注入聊天 system 上下文。
     let buildMemberContextSummaryUseCase: BuildMemberContextSummaryUseCase
-    /// 分页/刷新会话线程列表。
-    let loadChatThreadsUseCase: LoadChatThreadsUseCase
-    /// 加载某线程下的消息历史（含本地未同步）。
-    let loadChatMessagesUseCase: LoadChatMessagesUseCase
-    /// 聊天读模型（Query 层），与 ``ChatRepository`` 解耦 UI 拼装逻辑。
-    let chatQueryService: ChatQueryService
     /// 创建新聊天线程。
     let createThreadUseCase: CreateThreadUseCase
     /// 失败气泡重试：重新入同步引擎。
@@ -505,9 +499,6 @@ final class AppContainer {
         self.buildMemberContextSummaryUseCase = medical.buildMemberContextSummaryUseCase
         self.ocrOrchestrator = medical.ocrOrchestrator
 
-        self.loadChatThreadsUseCase = chat.loadChatThreadsUseCase
-        self.loadChatMessagesUseCase = chat.loadChatMessagesUseCase
-        self.chatQueryService = chat.chatQueryService
         self.createThreadUseCase = chat.createThreadUseCase
         self.retryFailedMessageUseCase = chat.retryFailedMessageUseCase
         self.deleteThreadUseCase = chat.deleteThreadUseCase
@@ -583,8 +574,8 @@ final class AppContainer {
             loadMembersUseCase: medical.loadMembersUseCase,
             selectMemberUseCase: medical.selectMemberUseCase,
             selectedMemberIDPersistence: auth.selectedMemberIDPersistence,
-            loadChatThreadsUseCase: chat.loadChatThreadsUseCase,
-            loadChatMessagesUseCase: chat.loadChatMessagesUseCase,
+            chatRepository: chat.chatRepository,
+            commits: chat.commits,
             createThreadUseCase: chat.createThreadUseCase,
             deleteThreadUseCase: chat.deleteThreadUseCase,
             updateThreadMetadataUseCase: UpdateChatThreadMetadataUseCase(repository: chat.chatRepository),
@@ -620,8 +611,7 @@ final class AppContainer {
             stateStore: chatStateStore,
             memberContextStore: memberContextStore,
             chatRepository: chat.chatRepository,
-            loadChatThreadsUseCase: chat.loadChatThreadsUseCase,
-            loadChatMessagesUseCase: chat.loadChatMessagesUseCase,
+            commits: chat.commits,
             sendMessageUseCase: chat.sendChatMessageUseCase,
             medicalQueryAPI: backend.medicalQuery,
             fileTransferService: infrastructure.fileTransferService,

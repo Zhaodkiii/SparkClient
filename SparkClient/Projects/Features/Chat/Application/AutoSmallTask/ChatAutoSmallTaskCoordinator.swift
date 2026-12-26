@@ -99,7 +99,10 @@ final class ChatAutoSmallTaskCoordinator {
         if draftHasNotChanged(threadID: threadID, intent: intent, stateStore: stateStore) {
             stateStore.clearDraft(for: threadID)
         }
-        detailViewModel.startSmallTask(task)
+        guard detailViewModel.delivery.startSmallTask(task, in: threadID) else {
+            intentStore.markPending(threadID: threadID)
+            return
+        }
         intentStore.markConsumed(threadID: threadID)
         logger.info(
             "auto_small_task.send.success thread=\(threadID.uuidString.prefix(8)) businessKey=\(intent.businessKey.rawValue)",

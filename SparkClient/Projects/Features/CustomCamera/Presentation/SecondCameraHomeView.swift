@@ -215,8 +215,8 @@ private struct SecondCameraHomePreviewItem: Identifiable {
 
 struct CustomCameraFullScreenView: UIViewControllerRepresentable {
     var onMediaBatchCaptured: ([CustomCameraMedia]) -> Void
-    var onImageCaptured: (UIImage) -> Void
-    var onVideoCaptured: (URL, UIImage) -> Void
+    var onImageCaptured: @MainActor (UIImage) -> Void
+    var onVideoCaptured: @MainActor (URL, UIImage) -> Void
     var onDismiss: () -> Void
 
     func makeUIViewController(context: Context) -> UIViewController {
@@ -234,8 +234,8 @@ struct CustomCameraFullScreenView: UIViewControllerRepresentable {
 private final class CustomCameraHostViewController: UIHostingController<AnyView> {
     init(
         onMediaBatchCaptured: @escaping ([CustomCameraMedia]) -> Void,
-        onImageCaptured: @escaping (UIImage) -> Void,
-        onVideoCaptured: @escaping (URL, UIImage) -> Void,
+        onImageCaptured: @escaping @MainActor (UIImage) -> Void,
+        onVideoCaptured: @escaping @MainActor (URL, UIImage) -> Void,
         onClose: @escaping () -> Void
     ) {
         CustomCameraFileStore.removeExpiredTemporaryFiles()

@@ -154,8 +154,16 @@ struct ChatBubbleMenuView: View {
                 title: L10n.text("common.delete"),
                 icon: Image(systemName: "trash")
             ) {
-                config.onDelete()
-                dismiss()
+                confirmDeletion = true
+            }
+            .alert(L10n.text("chat.message.confirm_delete"), isPresented: $confirmDeletion) {
+                Button(L10n.text("common.cancel"), role: .cancel) {}
+                Button(L10n.text("common.delete"), role: .destructive) {
+                    config.onDelete()
+                    dismiss()
+                }
+            } message: {
+                Text(L10n.text("chat.message.delete_synced"))
             }
         }
         .frame(maxWidth: .infinity, alignment: config.isAssistant ? .leading : .trailing)
@@ -196,6 +204,8 @@ struct ChatBubbleMenuView: View {
     }
 
     // MARK: - Dismiss
+
+    @State private var confirmDeletion = false
 
     private func dismiss() {
         withAnimation(.easeIn(duration: 0.15)) { appeared = false }

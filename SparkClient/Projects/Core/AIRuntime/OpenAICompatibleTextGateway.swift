@@ -112,7 +112,7 @@ final class OpenAICompatibleTextGateway: AIRuntimeGateway, @unchecked Sendable {
         request.httpMethod = "POST"
         request.timeoutInterval = Self.streamingRequestTimeout
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("text/event-stream, application/json", forHTTPHeaderField: "Accept")
         
         // 添加API密钥授权头
         if let apiKey = client.apiKey, apiKey.isEmpty == false {
@@ -123,25 +123,16 @@ final class OpenAICompatibleTextGateway: AIRuntimeGateway, @unchecked Sendable {
         let requestBodyData = try encodeMergedRequestBody(base: payload, reasoningExtras: reasoning.extras)
         request.httpBody = requestBodyData
         
-        // 日志：默认摘要；verbose 开关下才展开完整报文。
-        let requestBodyText = String(data: requestBodyData, encoding: .utf8) ?? "<non-utf8>"
-        let redactedRequestBodyText = AIRuntimeRequestLogRedactor.redact(requestBodyText)
         let bodyHash = Self.shortBodyHash(requestBodyData)
         let thinkingEnabled = runtimeRequest.reasoning.isEnabled
         logger.debug(
-            "AI 流式网关请求开始，model=\(client.model), endpoint=\(client.endpoint.absoluteString), messages=\(runtimeRequest.messages.count), tools=\(runtimeRequest.tools.count), apiKeyPresent=\(client.apiKey?.isEmpty == false)",
+            "AI 流式网关请求开始，model=\(client.model), endpoint=\(client.endpoint.host ?? "-"), messages=\(runtimeRequest.messages.count), tools=\(runtimeRequest.tools.count), apiKeyPresent=\(client.apiKey?.isEmpty == false)",
             module: .aiConfig
         )
         logger.debug(
-            "AI 流式网关请求摘要 model=\(client.model) endpoint=\(client.endpoint.absoluteString) messages=\(runtimeRequest.messages.count) tools=\(runtimeRequest.tools.count) max_tokens=\(client.maxTokens) temperature=\(client.temperature) stream=true thinking=\(thinkingEnabled) toolChoice=\(payload.toolChoice ?? "none") bodyBytes=\(requestBodyData.count) bodyHash=\(bodyHash)",
+            "AI 流式网关请求摘要 model=\(client.model) endpoint=\(client.endpoint.host ?? "-") messages=\(runtimeRequest.messages.count) tools=\(runtimeRequest.tools.count) max_tokens=\(client.maxTokens) temperature=\(client.temperature) stream=true thinking=\(thinkingEnabled) toolChoice=\(payload.toolChoice ?? "none") bodyBytes=\(requestBodyData.count) bodyHash=\(bodyHash)",
             module: .aiConfig
         )
-        if AIRuntimeDebugFlags.verboseRequestLogs {
-            logger.debug(
-                "AI 流式网关请求报文=\(truncate(redactedRequestBodyText, limit: 2000))",
-                module: .aiConfig
-            )
-        }
 
         // 返回异步抛出流，处理流式响应
         return AsyncThrowingStream { continuation in
@@ -164,11 +155,6 @@ final class OpenAICompatibleTextGateway: AIRuntimeGateway, @unchecked Sendable {
                         for try await byte in bytes {
                             errorData.append(byte)
                         }
-                        let responseBodyText = String(data: errorData, encoding: .utf8) ?? "<non-utf8>"
-                        logger.debug(
-                            "AI 流式网关响应报文 status=\(httpResponse.statusCode) body=\(truncate(responseBodyText, limit: 200))",
-                            module: .aiConfig
-                        )
                         // 抛出服务端错误
                         throw AIRuntimeError.server(
                             statusCode: httpResponse.statusCode,
@@ -292,8 +278,7 @@ final class OpenAICompatibleTextGateway: AIRuntimeGateway, @unchecked Sendable {
         cancellationToken: AIRuntimeCancellationToken?,
         onEvent: ((AIRuntimeStreamEvent) -> Void)? = nil
     ) async throws -> ParsedCompletion {
-        var sawStreamFrame = false // 是否识别到流式帧
-        var bufferedLines: [String] = [] // 缓冲所有响应行
+        var reader = CompletionLineReader()
         // 解析结果缓存
         var content = ""
         var reasoningText = ""
@@ -304,33 +289,21 @@ final class OpenAICompatibleTextGateway: AIRuntimeGateway, @unchecked Sendable {
         // 逐行读取流式响应
         for try await line in bytes.lines {
             try cancellationToken?.checkCancellation()
-            bufferedLines.append(line)
-            // 只处理data:开头的流式数据行
-            guard line.hasPrefix("data: ") else { continue }
-            sawStreamFrame = true
-            
-            // 提取数据内容
-            let dataLine = line.replacingOccurrences(of: "data: ", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
-            // 结束标记
-            if dataLine == "[DONE]" { break }
-            guard let frameData = dataLine.data(using: .utf8) else { continue }
-            
-            // 解析包装格式的流式分片
-            if let wrapped = try? decoder.decode(BackendWrappedStreamChunk.self, from: frameData), wrapped.code == 0 {
-                merge(
-                    streamChunk: wrapped.data,
-                    content: &content,
-                    reasoning: &reasoningText,
-                    toolCalls: &toolCalls,
-                    model: &model,
-                    finishReason: &finishReason,
-                    onEvent: onEvent
-                )
-                continue
-            }
-            
-            // 解析原生OpenAI格式流式分片
-            if let chunk = try? decoder.decode(StreamChunk.self, from: frameData) {
+            let frameData: Data
+            switch reader.consume(line) {
+            case .skip: continue
+            case .done: break
+            case .data(let data):
+                frameData = data
+                let chunk: StreamChunk
+                if let native = try? decoder.decode(StreamChunk.self, from: frameData) {
+                    chunk = native
+                } else if let wrapped = try? decoder.decode(BackendWrappedStreamChunk.self, from: frameData),
+                          wrapped.code == 0 {
+                    chunk = wrapped.data
+                } else {
+                    throw AIRuntimeError.invalidResponse
+                }
                 merge(
                     streamChunk: chunk,
                     content: &content,
@@ -340,11 +313,16 @@ final class OpenAICompatibleTextGateway: AIRuntimeGateway, @unchecked Sendable {
                     finishReason: &finishReason,
                     onEvent: onEvent
                 )
+                continue
             }
+            break
         }
 
-        // 处理流式响应结果
-        if sawStreamFrame {
+        try cancellationToken?.checkCancellation()
+        if reader.isStream {
+            guard reader.complete(finishReason: finishReason) else {
+                throw AIRuntimeError.transport(URLError(.networkConnectionLost))
+            }
             let message = ChatCompletionResponse.Choice.ResponseMessage(
                 role: "assistant",
                 contentString: content,
@@ -370,11 +348,7 @@ final class OpenAICompatibleTextGateway: AIRuntimeGateway, @unchecked Sendable {
         }
 
         // 未识别到流式帧，按普通响应解析
-        let raw = bufferedLines.joined(separator: "\n")
-        guard let data = raw.data(using: .utf8) else {
-            throw AIRuntimeError.invalidResponse
-        }
-        let response = try parseSuccessResponse(data: data)
+        let response = try parseSuccessResponse(data: reader.fallback)
         guard let choice = response.choices.first else {
             throw AIRuntimeError.invalidResponse
         }
@@ -418,8 +392,8 @@ final class OpenAICompatibleTextGateway: AIRuntimeGateway, @unchecked Sendable {
         onEvent: ((AIRuntimeStreamEvent) -> Void)?
     ) {
         // 更新模型名称
-        if streamChunk.model.isEmpty == false {
-            model = streamChunk.model
+        if let name = streamChunk.model, !name.isEmpty {
+            model = name
         }
         
         guard let choice = streamChunk.choices.first else { return }
@@ -763,7 +737,7 @@ private struct StreamChunk: Decodable {
 
     }
 
-    let model: String
+    let model: String?
     let choices: [Choice]
 }
 

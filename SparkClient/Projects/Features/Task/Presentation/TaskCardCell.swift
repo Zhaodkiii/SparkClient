@@ -27,32 +27,42 @@ struct TaskCardCell: View {
 
                 Spacer()
 
-                memberMenu
+                memberMenu.disabled(!canOperate)
             }
 
-            HStack(spacing: 6) {
-                Text(statusText)
-                    .font(.caption2.bold())
-                    .foregroundStyle(statusColor)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(statusColor.opacity(0.14), in: Capsule())
-                Spacer()
-                Text(cardTimeText)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            Button {
+                onOpenPreview(card)
+            } label: {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 6) {
+                        Text(statusText)
+                            .font(.caption2.bold())
+                            .foregroundStyle(statusColor)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(statusColor.opacity(0.14), in: Capsule())
+                        Spacer()
+                        Text(cardTimeText)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
 
-            Text(displayTitle)
-                .font(.headline)
-                .foregroundStyle(.primary)
+                    Text(displayTitle)
+                        .font(.headline)
+                        .foregroundStyle(.primary)
 
-            if card.description.isEmpty == false {
-                Text(card.description)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(3)
+                    if card.description.isEmpty == false {
+                        Text(card.description)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(3)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .disabled(isLoading)
 
             if card.status == .pending {
                 HStack(spacing: 12) {
@@ -83,10 +93,6 @@ struct TaskCardCell: View {
             }
         }
         .padding(12)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            onOpenPreview(card)
-        }
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(Color(uiColor: .secondarySystemGroupedBackground))
@@ -132,7 +138,7 @@ struct TaskCardCell: View {
 
     private var displayTitle: String {
         let text = card.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty ? NSLocalizedString("task.card.default_title", comment: "AI 任务建议") : text
+        return text.isEmpty ? NSLocalizedString("task.card.default_title", comment: "AI 任务建议") : TaskDisplayMapping.previewTitle(text, type: card.type)
     }
 
     private var typeTagColor: Color {

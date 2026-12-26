@@ -13,7 +13,7 @@ struct ChatComposerContextTaskBar: View {
 
     private var shouldShowAskReportButton: Bool {
         guard let id = boundMemberID, id > 0 else { return false }
-        return isSending == false
+        return true
     }
 
     private var hasContent: Bool {
@@ -55,14 +55,13 @@ struct ChatComposerContextTaskBar: View {
                                     )
                                 }
                                 .buttonStyle(.plain)
+                                .disabled(isSending)
                             }
                         }
                     }
                 }
             }
             .padding(.leading, 8)
-//            .padding(.horizontal, 16)
-//            .padding(.vertical, 8)
         }
     }
 
@@ -97,7 +96,7 @@ struct ChatComposerContextTaskBar: View {
 
     private func iconName(for task: SmallTask) -> String {
         let trimmed = task.icon.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? "checklist" : trimmed
+        return trimmed.isEmpty || UIImage(systemName: trimmed) == nil ? "checklist" : trimmed
     }
 }
 

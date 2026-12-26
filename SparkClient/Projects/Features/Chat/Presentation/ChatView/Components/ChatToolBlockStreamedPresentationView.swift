@@ -1,52 +1,45 @@
 import SwiftUI
 
-/// 流式回复工具块展示控制视图。
-/// 单次 tool call 的 Block.status 是唯一状态源，不与整条助手消息的生成状态绑定。
+/// Show only a localized operation and its own lifecycle. Detailed inputs and
+/// results belong in the preview opened by the user.
 struct ChatToolBlockStreamedPresentationView: View {
-    /// 对应聊天消息中的 `.tool` 块（含 `toolCallID` 等）
     let toolBlock: ChatMessageBlock
-    /// 消息渲染上下文（包含消息状态、样式等信息）
     let context: ChatRenderContext
-    /// 工具块数据负载（工具名称、内容等）
     let tool: ChatToolBlockPayload
-    /// 该工具调用是否已进入终态。
     let wantsResult: Bool
 
+    private var running: Bool {
+        context.message.deliveryState == .sending && !wantsResult && toolBlock.status != .failed
+    }
+
     var body: some View {
-        Group {
-            // 单个工具完成后立即切换，无需等待整个 Agent 回合结束。
-            if wantsResult {
-                ChatToolContentBlockView(
-                    toolName: ChatToolRuntimeAttachmentBuilder.localizedDisplayName(for: tool.name),
-                    toolContent: tool.content,
-                    isStreaming: false,
-                    onOpenDetail: {
-                        guard let prompt = context.message.makeToolPreviewPrompt(forToolBlock: toolBlock) else { return }
-                        context.onPresentToolPreview(prompt, context)
-                    }
-                )
+        Button {
+            guard let prompt = context.message.makeToolPreviewPrompt(forToolBlock: toolBlock) else { return }
+            context.onPresentToolPreview(prompt, context)
+        } label: {
+            HStack(spacing: 10) {
+                if running {
+                    ProgressView().controlSize(.small).frame(width: 18)
+                } else {
+                    Image(systemName: toolBlock.status == .failed ? "exclamationmark.circle" : "checkmark")
+                        .foregroundStyle(toolBlock.status == .failed ? Color.orange : Color.accentColor)
+                        .frame(width: 18)
+                }
+                Text(ChatToolRuntimeAttachmentBuilder.localizedDisplayName(for: tool.name))
+                    .font(.subheadline)
+                    .foregroundStyle(.primary)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 4)
+                if !running {
+                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                }
             }
-            // 否则 → 展示工具执行/加载中状态
-            else {
-                let invocationArguments = tool.invocationArguments
-                let content: String = {
-                    guard let invocationArguments, invocationArguments.isEmpty == false else { return "" }
-                    return ToolPreviewPrompt.displayText(for: invocationArguments)
-                }()
-                // 构建工具执行状态元数据（状态标题 + 描述）
-                let operational = ChatToolRuntimeAttachmentBuilder.makeOperationalMeta(
-                    toolName: tool.name,
-                    toolContent: content
-                ) ?? (
-                    state: ChatToolRuntimeAttachmentBuilder.localizedDisplayName(for: tool.name),
-                    description: content
-                )
-                // 展示执行状态 UI
-                ChatOperationalStatusBlockView(
-                    operationalState: operational.state,
-                    operationalDescription: operational.description
-                )
-            }
+            .padding(.horizontal, 10)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+            .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
         }
+        .buttonStyle(.plain)
+        .disabled(running)
     }
 }

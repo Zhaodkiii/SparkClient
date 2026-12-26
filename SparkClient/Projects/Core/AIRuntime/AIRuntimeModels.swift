@@ -43,6 +43,11 @@ nonisolated struct AIRuntimeImageURLPayload: Codable, Equatable, Sendable {
 
 /// 用户消息多模态片段（`type` + `text` 或 `image_url`）。
 nonisolated struct AIRuntimeContentPart: Codable, Equatable, Sendable {
+    private enum CodingKeys: String, CodingKey {
+        case type, text
+        case imageURL = "imageUrl"
+    }
+
     let type: String
     let text: String?
     let imageURL: AIRuntimeImageURLPayload?
@@ -71,6 +76,11 @@ nonisolated struct AIRuntimeContentPart: Codable, Equatable, Sendable {
 // MARK: - AI 对话消息结构体
 /// AI 运行时单条消息体（请求/响应通用）
 nonisolated struct AIRuntimeMessage: Codable, Equatable, Sendable {
+    private enum CodingKeys: String, CodingKey {
+        case role, content, contentParts, toolCalls, name, reasoningContent
+        case toolCallID = "toolCallId"
+    }
+
     let role: AIRuntimeRole          // 消息角色
     let content: String?             // 消息文本内容
     /// 与 `content` 二选一：非 `nil` 时网关编码为 JSON 数组（多模态）。

@@ -179,7 +179,7 @@ struct ChatMapRouteBlockView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(route.summary)
                                 .font(.caption.weight(.medium))
-                            Text([route.distance, route.duration, route.mode]
+                            Text([route.distance, route.duration, route.mode.map { routeModeTitle($0) }]
                                 .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
                                 .filter { $0.isEmpty == false }
                                 .joined(separator: " · "))
@@ -194,6 +194,16 @@ struct ChatMapRouteBlockView: View {
             ChatUIKitMapView(region: region, locations: locations, mapType: mapType)
                 .ignoresSafeArea()
         }
+    }
+}
+
+private func routeModeTitle(_ mode: String) -> String {
+    switch mode.lowercased() {
+    case "walking", "walk": return L10n.text("fitness.workout.walking")
+    case "cycling", "bicycling", "bike": return L10n.text("fitness.workout.cycling")
+    case "driving", "drive": return L10n.text("chat.route.driving")
+    case "transit": return L10n.text("chat.route.transit")
+    default: return mode
     }
 }
 
@@ -262,11 +272,8 @@ struct ChatHTMLPreviewBlockView: View {
 
 /// 从消息附件构建画廊用图片载荷（`type == .image`：`url`、本地缓存、或 `text` 中的内嵌图 / http(s) 片段）。
 enum ChatImagePayloadBuilder {
-    static func imagePayloads(from message: ChatMessage) -> [ChatImagePayload] {
+    static func imagePayloads(from attachments: [ChatAttachment]) -> [ChatImagePayload] {
         var payloads: [ChatImagePayload] = []
-        let attachments = message.blocks
-            .filter { $0.kind == .imageGallery || $0.kind == .fileAttachments }
-            .flatMap(\.attachments)
         for attachment in attachments where attachment.isChatImageLike {
             if let image = ChatAttachment.inlinePreviewUIImage(from: attachment) {
                 payloads.append(ChatImagePayload(id: attachment.id, url: nil, image: image, managedFile: nil))
@@ -767,11 +774,24 @@ private struct ChatUIKitMapView: UIViewRepresentable {
 private struct ChatHTMLWebView: UIViewRepresentable {
     let htmlContent: String
 
+    final class Coordinator {
+        var lastHTML: String?
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
     func makeUIView(context: Context) -> WKWebView {
-        WKWebView()
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
+        return WKWebView(frame: .zero, configuration: configuration)
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {
-        uiView.loadHTMLString(htmlContent, baseURL: nil)
+        guard context.coordinator.lastHTML != htmlContent else { return }
+        context.coordinator.lastHTML = htmlContent
+        let viewport = htmlContent.localizedCaseInsensitiveContains("viewport") ? "" :
+            #"<meta name="viewport" content="width=device-width, initial-scale=1">"#
+        let style = "<style>:root{color-scheme:light dark}body{font: -apple-system-body;overflow-wrap:anywhere}img{max-width:100%}</style>"
+        uiView.loadHTMLString(viewport + style + htmlContent, baseURL: nil)
     }
 }

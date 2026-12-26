@@ -131,6 +131,27 @@ final class ToolInteractionCoordinator: ObservableObject {
         interactionPreferences = preferences
     }
 
+    private var owners: [UUID: UUID] = [:]
+    func cancelRun(_ runID: UUID) {
+        let ids = Set(owners.filter { $0.value == runID }.keys)
+        for id in ids {
+            cancelInlineQuestion(id: id)
+            cancelInlineMemberSelection(id: id)
+            cancelInlineHealthResourceCandidates(id: id)
+            cancelInlineConsent(id: id)
+            cancelInlineAttachmentCapture(id: id)
+            cancelInlineLocationPermission(id: id)
+            owners[id] = nil
+        }
+        let removed = queue.filter { ids.contains($0.id) }
+        queue.removeAll { ids.contains($0.id) }
+        for item in removed { resumeCompletion(work: item, outcome: defaultOutcome(for: item.snapshot)) }
+        if let activePresentation, ids.contains(activePresentation.id), pendingOutcome == nil {
+            pendingOutcome = defaultOutcome(for: activePresentation.snapshot)
+            resumeUserGate()
+        }
+    }
+
     func cancelAllPendingInteractions(reason: ToolInteractionCancelReason) {
         if let activePresentation, pendingOutcome == nil {
             pendingOutcome = defaultOutcome(for: activePresentation.snapshot)
@@ -558,7 +579,10 @@ final class ToolInteractionCoordinator: ObservableObject {
         toolCallID: String?,
         sink: any ChatInlineToolInteractionCardSink
     ) async -> InteractionResult<ToolQuestionAnswer> {
+        guard !Task.isCancelled else { return .cancelled }
         let completionID = UUID()
+        owners[completionID] = ChatRunScope.id
+        defer { owners[completionID] = nil }
         return await withCheckedContinuation { continuation in
             inlineQuestionContinuations[completionID] = continuation
             Task {
@@ -583,7 +607,10 @@ final class ToolInteractionCoordinator: ObservableObject {
         toolCallID: String?,
         sink: any ChatInlineToolInteractionCardSink
     ) async -> InteractionResult<Int> {
+        guard !Task.isCancelled else { return .cancelled }
         let completionID = UUID()
+        owners[completionID] = ChatRunScope.id
+        defer { owners[completionID] = nil }
         return await withCheckedContinuation { continuation in
             inlineMemberContinuations[completionID] = continuation
             Task {
@@ -608,7 +635,10 @@ final class ToolInteractionCoordinator: ObservableObject {
         toolCallID: String?,
         sink: any ChatInlineToolInteractionCardSink
     ) async -> InteractionResult<[HealthResourceToolCandidateDTO]> {
+        guard !Task.isCancelled else { return .cancelled }
         let completionID = UUID()
+        owners[completionID] = ChatRunScope.id
+        defer { owners[completionID] = nil }
         return await withCheckedContinuation { continuation in
             inlineHealthResourceCandidateContinuations[completionID] = continuation
             Task {
@@ -633,7 +663,10 @@ final class ToolInteractionCoordinator: ObservableObject {
         toolCallID: String?,
         sink: any ChatInlineToolInteractionCardSink
     ) async -> InteractionResult<ToolConsentDecision> {
+        guard !Task.isCancelled else { return .cancelled }
         let completionID = UUID()
+        owners[completionID] = ChatRunScope.id
+        defer { owners[completionID] = nil }
         return await withCheckedContinuation { continuation in
             inlineConsentContinuations[completionID] = continuation
             Task {
@@ -658,7 +691,10 @@ final class ToolInteractionCoordinator: ObservableObject {
         toolCallID: String?,
         sink: any ChatInlineToolInteractionCardSink
     ) async -> InteractionResult<ToolAttachmentCaptureResult> {
+        guard !Task.isCancelled else { return .cancelled }
         let completionID = UUID()
+        owners[completionID] = ChatRunScope.id
+        defer { owners[completionID] = nil }
         return await withCheckedContinuation { continuation in
             inlineAttachmentCaptureContinuations[completionID] = continuation
             Task {
@@ -682,7 +718,10 @@ final class ToolInteractionCoordinator: ObservableObject {
         toolCallID: String?,
         sink: any ChatInlineToolInteractionCardSink
     ) async -> InteractionResult<ToolLocationPermissionDecision> {
+        guard !Task.isCancelled else { return .cancelled }
         let completionID = UUID()
+        owners[completionID] = ChatRunScope.id
+        defer { owners[completionID] = nil }
         return await withCheckedContinuation { continuation in
             inlineLocationPermissionContinuations[completionID] = continuation
             Task {
@@ -704,6 +743,11 @@ final class ToolInteractionCoordinator: ObservableObject {
 
     /// 将任务加入队列，并触发队列执行
     private func enqueue(_ work: QueuedWork) {
+        guard !Task.isCancelled else {
+            resumeCompletion(work: work, outcome: defaultOutcome(for: work.snapshot))
+            return
+        }
+        owners[work.id] = ChatRunScope.id
         queue.append(work)
         Task { await runDrainLoop() }
     }
@@ -719,6 +763,7 @@ final class ToolInteractionCoordinator: ObservableObject {
         // 依次处理队列中所有任务
         while queue.isEmpty == false {
             let work = queue.removeFirst()
+            defer { owners[work.id] = nil }
             // 设置当前展示的弹窗 → UI自动显示
             activePresentation = ActivePresentation(id: work.id, snapshot: work.snapshot)
 

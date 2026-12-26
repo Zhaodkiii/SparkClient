@@ -10,6 +10,8 @@ struct TaskDetailView: View {
     @State private var previewCard: TaskCard?
     @State private var previewSaveState: TaskPreviewSaveState = .idle
 
+    @State private var detailLoadFailed = false
+    @State private var reloadID = UUID()
     @State private var showEdit = false
     @State private var showPreviewEdit = false
     @State private var showRepeatEditSheet = false
@@ -104,13 +106,16 @@ struct TaskDetailView: View {
                 toolbarMenu
             }
         }
-        .task {
-            if let taskID = currentMode.taskID {
-                await taskManager.loadExecutions(taskID: taskID)
-                if let task = taskManager.task(for: taskID) {
-                    notificationState = await taskManager.notificationSchedulingState(for: task)
-                }
+        .task(id: reloadID) {
+            guard let taskID = currentMode.taskID else { return }
+            detailLoadFailed = false
+            guard let linked = await taskManager.loadLinkedTask(id: taskID, memberID: memberID) else {
+                if !Task.isCancelled { detailLoadFailed = true }
+                return
             }
+            guard !Task.isCancelled else { return }
+            await taskManager.loadExecutions(taskID: taskID)
+            notificationState = await taskManager.notificationSchedulingState(for: linked)
         }
         .task(id: task?.businessID ?? "") {
             if isPreviewMode == false {
@@ -209,6 +214,13 @@ struct TaskDetailView: View {
             return AnyView(normalDetailContent(task: task, detailModel: detailModel))
         }
 
+        if detailLoadFailed {
+            return AnyView(VStack(spacing: 16) {
+                Text(L10n.text("task.detail.load_failed")).foregroundStyle(.secondary)
+                Button(L10n.text("common.retry")) { reloadID = UUID() }
+                    .buttonStyle(.bordered)
+            }.padding())
+        }
         return AnyView(ProgressView())
     }
 
@@ -216,7 +228,7 @@ struct TaskDetailView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(task.title)
+                    Text(TaskDisplayMapping.previewTitle(task.title, type: task.type))
                         .font(.title2.weight(.semibold))
                         .foregroundStyle(.primary)
 
@@ -251,10 +263,24 @@ struct TaskDetailView: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.secondary)
 
-            detailRow(NSLocalizedString("task.field.time", comment: "时间"), TaskDateHelper.relativeTimeLabel(task))
+            if let start = task.startTime {
+                detailRow(L10n.text("task.field.start_time"), DateFormatter.localizedString(from: start, dateStyle: .medium, timeStyle: .short))
+            }
+            if let due = task.dueTime {
+                detailRow(L10n.text("task.field.due_time"), DateFormatter.localizedString(from: due, dateStyle: .medium, timeStyle: .short))
+            }
+            if task.startTime == nil && task.dueTime == nil {
+                detailRow(L10n.text("task.field.time"), L10n.text("task.time.unspecified"))
+            }
             detailRow(NSLocalizedString("task.field.repeat", comment: "重复"), task.repeatType.displayName)
-            detailRow(NSLocalizedString("task.field.source", comment: "来源"), task.source.displayName)
-            detailRow(NSLocalizedString("task.field.business_type", comment: "关联业务类型"), task.businessType.taskBusinessTypeDisplayName)
+            if task.businessType == "ai_task_generation" {
+                detailRow(L10n.text("task.field.source"), L10n.text("chat.task.generated"))
+            } else {
+                detailRow(L10n.text("task.field.source"), task.source.displayName)
+                if !task.businessType.isEmpty {
+                    detailRow(L10n.text("task.field.business_type"), task.businessType.taskBusinessTypeDisplayName)
+                }
+            }
 
             if let reminder = reminderText(for: task) {
                 detailRow(NSLocalizedString("task.field.reminder_time", comment: "提醒时间"), reminder)
@@ -317,7 +343,7 @@ struct TaskDetailView: View {
                                 .font(.caption.bold())
                                 .foregroundStyle(executionColor(record.status))
                                 .frame(width: 44, alignment: .leading)
-                            Text(task.title)
+                            Text(TaskDisplayMapping.previewTitle(task.title, type: task.type))
                                 .font(.subheadline)
                                 .lineLimit(1)
                             Spacer()
@@ -433,11 +459,15 @@ struct TaskDetailView: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.secondary)
 
-            detailRow(NSLocalizedString("task.field.time", comment: "时间"), model.startTimeText ?? NSLocalizedString("task.time.unspecified", comment: "未设置时间"))
+            detailRow(L10n.text("task.field.start_time"), model.startTimeText ?? NSLocalizedString("task.time.unspecified", comment: "未设置时间"))
             detailRow(NSLocalizedString("task.field.repeat", comment: "重复"), model.repeatText)
             detailRow(NSLocalizedString("task.field.source", comment: "来源"), model.sourceText)
-            detailRow(NSLocalizedString("task.field.business_type", comment: "关联业务类型"), model.businessTypeText)
-            detailRow(NSLocalizedString("task.field.business_id", comment: "业务 ID"), model.businessIDText)
+            if model.businessTypeText != L10n.text("chat.task.generated") {
+                detailRow(NSLocalizedString("task.field.business_type", comment: "关联业务类型"), model.businessTypeText)
+            }
+            if !model.businessIDText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                detailRow(NSLocalizedString("task.field.business_id", comment: "业务 ID"), model.businessIDText)
+            }
 
             if let due = model.dueTimeText {
                 detailRow(NSLocalizedString("task.field.due_time", comment: "截止时间"), due)

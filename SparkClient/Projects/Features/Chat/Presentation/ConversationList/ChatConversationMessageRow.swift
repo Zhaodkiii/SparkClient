@@ -1,16 +1,19 @@
 import SwiftUI
 import UIKit
 
-/// 单条会话消息行（从 ``ChatView`` 抽出），供 `UICollectionView` + `UIHostingController` 复用。
 struct ChatConversationMessageRow: View {
+    @State private var confirmDeletion = false
     @State private var rowWidth: CGFloat = 0
     @State private var bubbleMenuConfig: ChatBubbleMenuConfig?
     @State private var textSelectionPayload: ChatSelectableTextPayload?
 
     let threadID: UUID
-    let message: ChatMessage
-    let visibleMessages: [ChatMessage]
-    @ObservedObject var stateStore: ChatStateStore
+    let baseMessage: ChatMessage
+    @ObservedObject var live: ChatLiveRow
+    private var message: ChatMessage { live.message ?? baseMessage }
+    let isLast: Bool
+    let isLastReply: Bool
+    let stateStore: ChatStateStore
     @ObservedObject var detailViewModel: ChatDetailViewModel
     @ObservedObject var aiSettingsViewModel: AISettingsViewModel
     let knowledgeDependencies: KnowledgeFeatureDependencies
@@ -25,14 +28,13 @@ struct ChatConversationMessageRow: View {
     let logger: Logger
     /// 引导卡片滑块 → 健康首页 destination（CHAT-000025）；nil 时滑块降级为纯展示。
     var guideHomeDestinationBuilder: ChatGuideHomeDestinationBuilder? = nil
-    let onHeightChangingUpdate: (@escaping () -> Void) -> Void
 
     private var messageActionUseCase: any ChatMessageActionUseCase {
         DefaultChatMessageActionUseCase(taskManager: taskManager, logger: logger)
     }
 
     private var shouldUseUnifiedRetryFlow: Bool {
-        message.clientMessageID == ChatView.inlineErrorClientMessageID || message.role != .user
+        message.role != .user
     }
 
     private var bubbleMaxWidth: CGFloat {
@@ -82,6 +84,14 @@ struct ChatConversationMessageRow: View {
                     bubbleMenuConfig = nil
                 }
             }
+        }
+        .alert(L10n.text("chat.message.confirm_delete"), isPresented: $confirmDeletion) {
+            Button(L10n.text("common.cancel"), role: .cancel) {}
+            Button(L10n.text("common.delete"), role: .destructive) {
+                Task { await detailViewModel.delivery.deleteMessage(message) }
+            }
+        } message: {
+            Text(L10n.text("chat.message.delete_synced"))
         }
         .sheet(item: $textSelectionPayload) { payload in
             NavigationStack {
@@ -137,7 +147,7 @@ struct ChatConversationMessageRow: View {
                     text: plain
                 )
             } : nil,
-            onDelete: { uiStateStore.markDeleted(message.id) },
+            onDelete: { Task { await detailViewModel.delivery.deleteMessage(message) } },
             onToggleSpeech: isAssistant
                 ? { speechHelper.toggle(text: plain, id: message.id) }
                 : nil,
@@ -232,10 +242,9 @@ struct ChatConversationMessageRow: View {
             onPresentToolPreview: { _, _ in },
             fileTransferService: detailViewModel.attachmentFileTransferService,
             medicalQueryAPI: detailViewModel.sparkMedicalQueryAPI,
-            cachedMemberCompleteData: detailViewModel.cachedMemberCompleteData,
+            cachedMemberCompleteData: detailViewModel.delivery.cachedMemberCompleteData,
             onHealthResourceUnavailableTap: {},
-            healthResourceDestinationFactory: { _ in AnyView(EmptyView()) },
-            onHeightChangingUpdate: onHeightChangingUpdate
+            healthResourceDestinationFactory: { _ in AnyView(EmptyView()) }
         )
         .allowsHitTesting(false)
     }
@@ -245,7 +254,7 @@ struct ChatConversationMessageRow: View {
         return ChatMessageBubbleContentView(
             message: message,
             metadata: metadata,
-            isLastAssistantMessage: isLastAssistantMessage(message),
+            isLastAssistantMessage: isLastReply,
             translatedText: translatedText(for: message, metadata: metadata),
             combinedKnowledgeCards: combinedKnowledgeCards(for: message, metadata: metadata),
             isMathMode: uiStateStore.isMathMode(message.id),
@@ -262,7 +271,7 @@ struct ChatConversationMessageRow: View {
             createdTaskCardIDs: uiStateStore.createdTaskCardIDs,
             savingKnowledgeCardIDs: uiStateStore.savingKnowledgeCardIDs,
             savedKnowledgeCardIDs: uiStateStore.savedKnowledgeCardIDs,
-            showActions: message.id == visibleMessages.last?.id,
+            showActions: isLast,
             billingEstimate: billingEstimate(for: message),
             memberContextStore: memberContextStore,
             knowledgeDependencies: knowledgeDependencies,
@@ -270,12 +279,12 @@ struct ChatConversationMessageRow: View {
             onRetry: {
                 Task {
                     if shouldUseUnifiedRetryFlow {
-                        await detailViewModel.retryLatestConversationFailure(
+                        await detailViewModel.delivery.retryLatestConversationFailure(
                             for: threadID,
-                            preferredClientMessageID: message.clientMessageID == ChatView.inlineErrorClientMessageID ? nil : message.clientMessageID
+                            preferredClientMessageID: message.clientMessageID
                         )
                     } else {
-                        await detailViewModel.retryFailedMessage(clientMessageID: message.clientMessageID)
+                        await detailViewModel.delivery.retryFailedMessage(clientMessageID: message.clientMessageID)
                     }
                 }
             },
@@ -283,7 +292,7 @@ struct ChatConversationMessageRow: View {
                 UIPasteboard.general.string = messagePlainText(message)
             },
             onDelete: {
-                uiStateStore.markDeleted(message.id)
+                confirmDeletion = true
             },
             onToggleSpeech: {
                 speechHelper.toggle(text: messagePlainText(message), id: message.id)
@@ -419,7 +428,7 @@ struct ChatConversationMessageRow: View {
             },
             savingStructuredHealthCardIDs: detailViewModel.savingStructuredHealthCardIDs,
             savingNutritionCardIDs: detailViewModel.savingNutritionCardIDs,
-            guideSendingQuestionIDs: detailViewModel.sendingGuideQuestionIDs,
+            guideSendingQuestionIDs: stateStore.runs[threadID]?.guideID.map { Set([$0]) } ?? [],
             guideHomeDestinationBuilder: guideHomeDestinationBuilder,
             guideMetricSectionsProvider: { threadID in
                 await detailViewModel.loadGuideMetricSections(threadID: threadID)
@@ -450,14 +459,14 @@ struct ChatConversationMessageRow: View {
                 navigationCoordinator.activeSmallTaskPayload = payload
             },
             onGuideQuestionTap: { question in
-                detailViewModel.sendGuideQuestion(question, in: threadID)
+                detailViewModel.delivery.sendGuideQuestion(question, in: threadID)
             },
             onPresentToolPreview: { prompt, renderContext in
                 detailViewModel.presentToolDetailPreview(prompt: prompt, renderContext: renderContext)
             },
             fileTransferService: detailViewModel.attachmentFileTransferService,
             medicalQueryAPI: detailViewModel.sparkMedicalQueryAPI,
-            cachedMemberCompleteData: detailViewModel.cachedMemberCompleteData,
+            cachedMemberCompleteData: detailViewModel.delivery.cachedMemberCompleteData,
             onHealthResourceUnavailableTap: {
                 detailViewModel.notifyHealthResourceUnavailable()
             },
@@ -469,13 +478,12 @@ struct ChatConversationMessageRow: View {
                         fileTransferService: detailViewModel.attachmentFileTransferService,
                         memberContextStore: memberContextStore,
                         notificationClient: detailViewModel.chatNotificationClient,
-                        cachedCompleteData: detailViewModel.cachedMemberCompleteData,
+                        cachedCompleteData: detailViewModel.delivery.cachedMemberCompleteData,
                         onCompleteDataPatched: { detailViewModel.updateCachedMemberCompleteData($0) },
                         logger: detailViewModel.chatLogger
                     )
                 )
-            },
-            onHeightChangingUpdate: onHeightChangingUpdate
+            }
         )
     }
 
@@ -513,14 +521,11 @@ struct ChatConversationMessageRow: View {
         }
     }
 
-    private func isLastAssistantMessage(_ message: ChatMessage) -> Bool {
-        guard message.role == .assistant else { return false }
-        return visibleMessages.last(where: { $0.role == .assistant })?.id == message.id
-    }
+
 
     private func billingEstimate(for message: ChatMessage) -> ChatBillingEstimate? {
         guard message.role == .assistant else { return nil }
-        guard let summary = message.usageSummary else {
+        guard let summary = message.usageSummary, summary.totalTokens > 0 || summary.estimatedAmount > 0 else {
             return nil
         }
         return ChatBillingEstimate.make(summary: summary)
@@ -693,6 +698,7 @@ struct ChatConversationMessageRow: View {
         if let taskID = card.confirmedTask {
             return taskID
         }
+        guard !card.businessID.isEmpty, !card.businessType.isEmpty else { return nil }
         return taskManager.tasks.first(where: {
             $0.businessType == card.businessType && $0.businessID == card.businessID
         })?.id
@@ -723,13 +729,12 @@ struct ChatConversationMessageRow: View {
     }
 
     private func messageContainingTaskCard(cardID: Int) -> ChatMessage? {
-        visibleMessages.first { message in
-            let cards = message.blocks.flatMap(\.taskCards)
-            if cards.contains(where: { $0.id == cardID }) {
-                return true
-            }
-            return ChatMessageMetadata(message: message).taskCards.contains(where: { $0.id == cardID })
-        }
+        // Card IDs can recur across different messages. Operate on the tapped row only.
+        guard let row = stateStore.timeline[threadID].rows.first(where: {
+            $0.clientMessageID == baseMessage.clientMessageID
+        }), row.deliveryState != .sending else { return nil }
+        let cards = row.blocks.flatMap(\.taskCards)
+        return cards.contains { $0.id == cardID && $0.status == .pending } ? row : nil
     }
 
     private func generateKnowledgeCardsPreview(for message: ChatMessage, metadata: ChatMessageMetadata? = nil) {

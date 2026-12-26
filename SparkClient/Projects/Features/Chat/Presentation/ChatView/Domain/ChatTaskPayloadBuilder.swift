@@ -49,7 +49,7 @@ enum ChatTaskPayloadBuilder {
         guard card.type == .exercise else { return nil }
         return TaskExercisePayload(
             exerciseType: stringValue(json["exercise_type"]) ?? card.title,
-            durationMin: intValue(json["duration_min"]) ?? 30,
+            durationMin: intValue(json["duration_min"]) ?? 0,
             intensity: stringValue(json["intensity"]) ?? "medium",
             description: stringValue(json["description"]) ?? card.description,
             source: "ai",
@@ -70,7 +70,7 @@ enum ChatTaskPayloadBuilder {
         }
         return TaskDietPayload(
             mealType: stringValue(json["meal_type"]) ?? "dinner",
-            calorieTarget: intValue(json["calorie_target"]) ?? 1800,
+            calorieTarget: intValue(json["calorie_target"]) ?? 0,
             foodRecommend: foodRecommend,
             description: stringValue(json["description"]) ?? card.description,
             source: "ai",

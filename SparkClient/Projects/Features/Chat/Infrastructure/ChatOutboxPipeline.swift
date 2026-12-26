@@ -1,281 +1,130 @@
 import Foundation
 
-/// 出站：线程删除标记 + outbox 上送；与入站解耦，便于单独测试与重试策略演进。
+/// Pending records stay durable across process death. The transport never marks
+/// an assistant as generating, nor does an upload advance an inbound cursor.
 struct ChatOutboxPipeline: Sendable {
-    private let repository: any ChatRepository
-    private let outboxStore: ChatOutboxStore
-    private let remoteAPI: SparkChatRemoteAPI
-    private let logger: Logger
+    let repository: any ChatReplicaStore
+    let remoteAPI: SparkChatRemoteAPI
 
-    nonisolated init(
-        repository: any ChatRepository,
-        outboxStore: ChatOutboxStore,
-        remoteAPI: SparkChatRemoteAPI,
-        logger: Logger
-    ) {
-        self.repository = repository
-        self.outboxStore = outboxStore
-        self.remoteAPI = remoteAPI
-        self.logger = logger
+    func pushThread(threadID: UUID, accountID: Int64) async throws {
+        guard let thread = await repository.loadThread(id: threadID), !thread.isDeleted else { return }
+        try await checkAccount(accountID)
+        let result = try await remoteAPI.pushThreads([Self.toRemoteThread(thread)])
+        guard result.count == 1, let accepted = result.first, accepted.threadID == threadID, accepted.syncSeq != nil || thread.syncSequence == nil,
+              let updated = ChatSyncEngineDTOMapper.toDomainThread(accepted) else {
+            throw SparkNetworkError.invalidResponse
+        }
+        try Task.checkCancellation()
+        try await repository.acknowledgeThreadUpload(thread, remote: updated, accountID: accountID)
     }
 
-    func pushPendingThreadDeletions() async throws {
-        let pending = await repository.loadPendingThreadDeletionIDs(limit: 50)
-        guard pending.isEmpty == false else { return }
-        logger.info("准备上送线程删除，count=\(pending.count)", module: .general)
+    func drain(accountID: Int64) async throws {
+        while true {
+            let deletions = await repository.loadPendingThreadDeletionIDs(limit: 50)
+            if !deletions.isEmpty {
+                try await checkAccount(accountID)
+                let accepted = try await remoteAPI.deleteThreads(threadIDs: deletions)
+                try await checkAccount(accountID)
+                let confirmed = Set(accepted).intersection(deletions)
+                try await repository.removePendingThreadDeletionIDs(Array(confirmed), accountID: accountID)
+                guard confirmed.count == deletions.count else { throw SparkNetworkError.invalidResponse }
+            }
+            let messages = await repository.loadOutboxMessages(limit: 50)
+            if !messages.isEmpty {
+                try await send(messages, accountID: accountID)
+            }
+            let blocks = await repository.loadPendingMessageBlocks(limit: 100)
+            if !blocks.isEmpty {
+                try await send(blocks, accountID: accountID)
+            }
+            guard deletions.count == 50 || messages.count == 50 || blocks.count == 100 else { return }
+            try Task.checkCancellation()
+            await Task.yield()
+        }
+    }
+
+    private func send(_ messages: [ChatMessage], accountID: Int64) async throws {
+        var threads: [UUID: ChatThread] = [:]
+        for id in Set(messages.map(\.threadID)) {
+            threads[id] = await repository.loadThread(id: id)
+        }
+        let outgoing = messages.filter { threads[$0.threadID]?.isDeleted == false }
+        guard !outgoing.isEmpty else { throw SparkNetworkError.invalidResponse }
+        let payload = outgoing.map { message in
+            let thread = threads[message.threadID]
+            return ChatRemoteMessageDTO(
+                threadId: message.threadID, role: message.role.rawValue, blocks: message.isTombstone ? [] : message.blocks,
+                clientMessageId: message.clientMessageID, serverMessageId: message.serverMessageID,
+                deliveryState: message.deliveryState.rawValue, createdAt: message.createdAt,
+                serverUpdatedAt: message.serverUpdatedAt, tombstone: message.isTombstone,
+                threadCurrentModelName: thread?.currentModelName, threadTemperature: thread?.temperature,
+                threadTopP: thread?.topP, threadMaxTokens: thread?.maxTokens, threadMaxMessages: thread?.maxMessages,
+                threadRolePrompt: thread?.rolePrompt, threadSystemPrompt: nil, modelName: message.modelName
+            )
+        }
+        try await checkAccount(accountID)
+        let ack: ChatPushAckResponse
         do {
-            let deleted = try await remoteAPI.deleteThreads(threadIDs: pending)
-            await repository.removePendingThreadDeletionIDs(deleted)
-            logger.info("线程删除上送完成，requested=\(pending.count), accepted=\(deleted.count)", module: .general)
+            ack = try await remoteAPI.push(messages: payload)
+        } catch SparkNetworkError.httpError(let code, let backend, _) where
+                    [400, 409, 413, 422].contains(code) && backend?.msg != "thread_deleted" {
+            // A malformed historical row must not poison the rest of a batch.
+            try await checkAccount(accountID)
+            if outgoing.count == 1 {
+                if outgoing[0].isTombstone { throw SparkNetworkError.invalidResponse }
+                await repository.updateMessageDeliveryState(clientMessageID: outgoing[0].clientMessageID, state: .failed)
+            } else {
+                let mid = outgoing.count / 2
+                try await send(Array(outgoing[..<mid]), accountID: accountID)
+                try await send(Array(outgoing[mid...]), accountID: accountID)
+            }
+            return
+        }
+        try Task.checkCancellation()
+        guard ack.acceptedBlockUpdates.isEmpty, ack.acceptedMessages.count == outgoing.count,
+              ack.acceptedMessages.allSatisfy({ $0.syncSequence != nil }) ||
+                (outgoing.allSatisfy({ $0.syncSequence == nil }) && ack.acceptedMessages.allSatisfy({ $0.syncSequence == nil })),
+              Set(ack.acceptedMessages.map(\.clientMessageId)) == Set(outgoing.map(\.clientMessageID)) else {
+            throw SparkNetworkError.invalidResponse
+        }
+        try await repository.acknowledgeUploads(messages: outgoing, blocks: [], ack: ack, accountID: accountID)
+    }
+
+    private func send(_ blocks: [ChatPendingMessageBlock], accountID: Int64) async throws {
+        let payload = blocks.map {
+            ChatRemoteMessageBlockUpdateDTO(threadId: $0.threadID, clientMessageId: $0.clientMessageID, block: $0.block)
+        }
+        try await checkAccount(accountID)
+        do {
+            let ack = try await remoteAPI.pushBlockUpdates(payload)
+            try Task.checkCancellation()
+            guard ack.acceptedMessages.isEmpty, ack.acceptedBlockUpdates.count == blocks.count,
+                  ack.acceptedBlockUpdates.allSatisfy({ $0.syncSequence != nil }) || ack.acceptedBlockUpdates.allSatisfy({ $0.syncSequence == nil }),
+                  Dictionary(grouping: ack.acceptedBlockUpdates, by: \.clientMessageId).mapValues({ Set($0.map(\.blockId)) })
+                    == Dictionary(grouping: blocks, by: \.clientMessageID).mapValues({ Set($0.map(\.block.id)) }) else {
+                throw SparkNetworkError.invalidResponse
+            }
+            try await repository.acknowledgeUploads(messages: [], blocks: blocks, ack: ack, accountID: accountID)
         } catch {
-            logger.warning("线程删除上送失败，将后台重试：\(error.localizedDescription)", module: .general)
+            if let id = Self.detailID(error, message: "message_not_found", field: "client_message_id"),
+               blocks.contains(where: { $0.clientMessageID == id }) {
+                try await checkAccount(accountID)
+                await repository.updateMessageDeliveryState(clientMessageID: id, state: .pending)
+            }
             throw error
         }
     }
 
-    func pushThreads() async throws {
-        let threads = await repository.loadThreads().filter { $0.isDeleted == false }
-        guard threads.isEmpty == false else { return }
-        let payload = threads.map(Self.toRemoteThread)
-        logger.debug("准备上送会话元数据，count=\(payload.count)", module: .general)
-        let accepted = try await remoteAPI.pushThreads(payload)
-        let domainThreads = accepted.compactMap(ChatSyncEngineDTOMapper.toDomainThread)
-        if domainThreads.isEmpty == false {
-            await repository.upsertRemoteThreads(domainThreads)
-        }
-        logger.debug("会话元数据上送完成，requested=\(payload.count), accepted=\(accepted.count)", module: .general)
+    private func checkAccount(_ expected: Int64) async throws {
+        guard await repository.currentChatAccountID() == expected else { throw CancellationError() }
+        try Task.checkCancellation()
     }
 
-    func pushThread(threadID: UUID) async throws {
-        guard let thread = await repository.loadThread(id: threadID), thread.isDeleted == false else { return }
-        let payload = [Self.toRemoteThread(thread)]
-        logger.debug("准备上送会话元数据（单会话），thread=\(shortID(threadID))", module: .general)
-        let accepted = try await remoteAPI.pushThreads(payload)
-        let domainThreads = accepted.compactMap(ChatSyncEngineDTOMapper.toDomainThread)
-        if domainThreads.isEmpty == false {
-            await repository.upsertRemoteThreads(domainThreads)
-        }
-        logger.debug("会话元数据上送完成（单会话），accepted=\(accepted.count)", module: .general)
-    }
-
-    private func shortID(_ id: UUID) -> String {
-        String(id.uuidString.prefix(8))
-    }
-
-    func pushOutbox() async throws {
-        let pending = await outboxStore.pending(limit: 50)
-        let hasPendingBlocks = await outboxStore.pendingBlocks(limit: 1).isEmpty == false
-        guard pending.isEmpty == false || hasPendingBlocks else { return }
-
-        let toolCount = pending.filter { $0.blocks.contains(where: { $0.kind == .tool }) }.count
-        let threads = Set(pending.map(\.threadID)).count
-        if pending.isEmpty == false {
-            logger.info(
-                "准备上送对话，count=\(pending.count), threads=\(threads), toolMessages=\(toolCount)",
-                module: .general
-            )
-        }
-
-        for message in pending {
-            await outboxStore.markSending(message)
-        }
-
-        var messagePushError: Error?
-
-        if pending.isEmpty == false {
-            do {
-                let pendingIDs = pending.map(\.clientMessageID)
-                let messagesToPush = await repository.loadMessages(clientMessageIDs: pendingIDs)
-                for message in messagesToPush {
-                    let kinds = message.blocks.map { "\($0.kind.rawValue)(\($0.status.rawValue))" }.joined(separator: ", ")
-                    logger.info(
-                        "push 重载消息 blocks：clientMessageID=\(message.clientMessageID.uuidString), count=\(message.blocks.count), kinds=[\(kinds)]",
-                        module: .general
-                    )
-                }
-                let messagesByClientID = Dictionary(uniqueKeysWithValues: messagesToPush.map { ($0.clientMessageID, $0) })
-                let threadsByID = Dictionary(uniqueKeysWithValues: await repository.loadThreads().map { ($0.id, $0) })
-                let payload: [ChatRemoteMessageDTO] = pending.compactMap { queued in
-                    guard let message = messagesByClientID[queued.clientMessageID] else { return nil }
-                    return ChatRemoteMessageDTO(
-                        threadId: message.threadID,
-                        role: message.role.rawValue,
-                        blocks: message.blocks,
-                        clientMessageId: message.clientMessageID,
-                        serverMessageId: message.serverMessageID,
-                        deliveryState: message.deliveryState.rawValue,
-                        createdAt: message.createdAt,
-                        serverUpdatedAt: message.serverUpdatedAt,
-                        tombstone: message.isTombstone,
-                        threadCurrentModelName: threadsByID[message.threadID]?.currentModelName,
-                        threadTemperature: threadsByID[message.threadID]?.temperature,
-                        threadTopP: threadsByID[message.threadID]?.topP,
-                        threadMaxTokens: threadsByID[message.threadID]?.maxTokens,
-                        threadMaxMessages: threadsByID[message.threadID]?.maxMessages,
-                        threadRolePrompt: threadsByID[message.threadID]?.rolePrompt,
-                        threadSystemPrompt: nil,
-                        modelName: message.modelName
-                    )
-                }
-
-                let ack = try await remoteAPI.push(messages: payload)
-                await applyPushAck(
-                    ack,
-                    pending: messagesToPush,
-                    pendingBlocks: []
-                )
-                for message in messagesToPush {
-                    await outboxStore.markSent(
-                        message,
-                        syncedBlockIDs: message.blocks.map(\.id)
-                    )
-                }
-                let structuredBlockCount = messagesToPush.reduce(0) { partial, message in
-                    partial + message.blocks.filter { $0.kind == .structuredHealthCards }.count
-                }
-                logger.info(
-                    "上送对话完成，requested=\(messagesToPush.count), structuredHealthCardBlocks=\(structuredBlockCount), acceptedMessages=\(ack.acceptedMessages.count), acceptedBlockUpdates=\(ack.acceptedBlockUpdates.count)",
-                    module: .general
-                )
-            } catch {
-                messagePushError = error
-                for message in pending {
-                    await outboxStore.markFailed(message)
-                }
-                logger.error(
-                    "上送对话失败，count=\(pending.count), toolMessages=\(toolCount), error=\(error.localizedDescription)",
-                    module: .general
-                )
-            }
-        }
-
-        let pendingBlocks = await outboxStore.pendingBlocks(limit: 100)
-        if pendingBlocks.isEmpty == false {
-            let blockThreads = Set(pendingBlocks.map(\.threadID)).count
-            logger.info(
-                "准备上送对话块，blocks=\(pendingBlocks.count), threads=\(blockThreads)",
-                module: .general
-            )
-            do {
-                let blockPayload = pendingBlocks.map { item in
-                    ChatRemoteMessageBlockUpdateDTO(
-                        threadId: item.threadID,
-                        clientMessageId: item.clientMessageID,
-                        block: item.block
-                    )
-                }
-                let ack = try await remoteAPI.pushBlockUpdates(blockPayload)
-                await outboxStore.markBlocksSynced(ids: pendingBlocks.map(\.block.id))
-                logger.info(
-                    "上送对话块完成，requested=\(pendingBlocks.count), acceptedMessages=\(ack.acceptedMessages.count), acceptedBlockUpdates=\(ack.acceptedBlockUpdates.count)",
-                    module: .general
-                )
-                await applyPushAck(
-                    ack,
-                    pending: [],
-                    pendingBlocks: pendingBlocks
-                )
-            } catch {
-                await requeueMessagesForBlockPushFailure(error, pendingBlocks: pendingBlocks)
-                logger.error(
-                    "上送对话块失败，blocks=\(pendingBlocks.count), error=\(error.localizedDescription)",
-                    module: .general
-                )
-                if messagePushError != nil {
-                    throw messagePushError!
-                }
-                throw error
-            }
-        }
-
-        if let messagePushError {
-            throw messagePushError
-        }
-    }
-
-    private func requeueMessagesForBlockPushFailure(
-        _ error: Error,
-        pendingBlocks: [ChatPendingMessageBlock]
-    ) async {
-        guard let clientMessageID = Self.clientMessageID(fromMessageNotFound: error) else { return }
-        let affected = pendingBlocks.filter { $0.clientMessageID == clientMessageID }
-        guard affected.isEmpty == false else { return }
-        await repository.updateMessageDeliveryState(clientMessageID: clientMessageID, state: .pending)
-        logger.warning(
-            "block_updates message_not_found，已将消息重新入队整包上送：clientMessageID=\(clientMessageID.uuidString), blocks=\(affected.count)",
-            module: .general
-        )
-    }
-
-    private static func clientMessageID(fromMessageNotFound error: Error) -> UUID? {
+    nonisolated static func detailID(_ error: Error, message: String, field: String) -> UUID? {
         guard case SparkNetworkError.httpError(_, let backend, _) = error,
-              backend?.msg == "message_not_found",
-              let data = backend?.data,
-              case .object(let fields) = data,
-              let raw = fields["client_message_id"],
-              case .string(let text) = raw,
-              let id = UUID(uuidString: text)
-        else {
-            return nil
-        }
-        return id
-    }
-
-    private func applyPushAck(
-        _ ack: ChatPushAckResponse,
-        pending: [ChatMessage],
-        pendingBlocks: [ChatPendingMessageBlock]
-    ) async {
-        let messageAckByClientID = Dictionary(
-            uniqueKeysWithValues: ack.acceptedMessages.map { ($0.clientMessageId, $0) }
-        )
-
-        for message in pending {
-            guard let meta = messageAckByClientID[message.clientMessageID] else { continue }
-            await repository.applyPushMessageAck(
-                clientMessageID: message.clientMessageID,
-                serverMessageID: meta.serverMessageId,
-                serverUpdatedAt: meta.serverUpdatedAt,
-                notifyUI: false
-            )
-        }
-
-        var latestByThread: [UUID: Date] = [:]
-        for message in pending {
-            guard let meta = messageAckByClientID[message.clientMessageID] else { continue }
-            latestByThread[message.threadID] = max(latestByThread[message.threadID] ?? .distantPast, meta.serverUpdatedAt)
-        }
-
-        for item in pendingBlocks {
-            guard let meta = ack.acceptedBlockUpdates.last(where: { $0.clientMessageId == item.clientMessageID }) else {
-                continue
-            }
-            await repository.applyPushMessageAck(
-                clientMessageID: item.clientMessageID,
-                serverMessageID: nil,
-                serverUpdatedAt: meta.serverUpdatedAt,
-                notifyUI: false
-            )
-            latestByThread[item.threadID] = max(latestByThread[item.threadID] ?? .distantPast, meta.serverUpdatedAt)
-        }
-
-        for (threadID, date) in latestByThread {
-            let exclusiveDate = date.addingTimeInterval(0.001)
-            await repository.saveMessageSyncCursor(
-                ChatSyncCursor(value: Self.formatSyncCursor(exclusiveDate)),
-                for: threadID
-            )
-        }
-
-    }
-
-    private static let syncCursorFormatter: ISO8601DateFormatter = {
-        let f = ISO8601DateFormatter()
-        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return f
-    }()
-    private static func formatSyncCursor(_ date: Date) -> String {
-        syncCursorFormatter.string(from: date)
+              backend?.msg == message, let data = backend?.data,
+              case .object(let fields) = data, case .string(let raw)? = fields[field] else { return nil }
+        return UUID(uuidString: raw)
     }
 
     private static func toRemoteThread(_ thread: ChatThread) -> ChatRemoteThreadDTO {

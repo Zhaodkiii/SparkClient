@@ -11,7 +11,7 @@
 "tool.summary.fetch_workout_details" = "用途：檢索運動記錄（跑步、步行、騎行等）。輸入：start_date、end_date；可選 types 篩選活動型別；max_items 限制返回條數。可與 fetch_step_details、fetch_energy_details 聯用。";
 "tool.summary.generate_structured_health_card" = "用途：生成可儲存的結構化健康卡片（後臺 AI 抽取）。呼叫時 report_type 指定卡片型別，raw_text 必須是你提煉後的關鍵摘錄（勿傳完整 OCR）。可選 oss_file_id（整數）。";
 "tool.summary.query_tasks_by_member" = "用途：按成員維度查詢既有任務（主任務+子任務狀態），用於任務生成前去重分析。member_id 可選，預設當前首頁成員。呼叫規則：在 generate_task 前必須先呼叫。輸出必須是結構化 JSON。";
-"tool.summary.generate_task" = "用途：根據使用者輸入生成「待確認任務卡片 JSON」，並執行異步任務抽取與相似任務分析。可選傳入 task_type、title、description、business_type、business_id；體檢計劃任務保持 task_type=medical，並傳 business_type=knowledge、business_id=知識庫文件ID。";
+"tool.summary.generate_task" = "用途：根據使用者輸入生成「待確認任務卡片 JSON」，並執行異步任務抽取與相似任務分析。可選傳入 task_type、title、description、business_type、business_id；體檢計劃任務保持 task_type=medical，並傳 business_type=knowledge、business_id=知識庫文件ID。僅支援醫療、運動和飲食。其他事項只給文字建議。以使用者要求的語言寫標題與描述，保留原始時長和頻率，不得補充未指定的目標。";
 "tool.summary.search_knowledge_bag" = "用途：檢索本地知識揹包並返回摘要。觸發場景：問題與個人筆記/文件相關。輸入要求：query 精準描述主題。優先使用本工具，再考慮 search_online。可與 retrieve_memory 聯用。";
 "tool.summary.create_knowledge_document" = "用途：建立知識文件。預設生成可預覽草稿；當 auto_save=true 時必須直接保存到知識庫，並返回 business_type=knowledge 與 business_id=文件ID。title 簡短關鍵；content 使用 Markdown。";
 "tool.summary.search_calendar_and_reminders" = "用途：篩選系統日曆事件與提醒事項。至少需提供關鍵詞、日期範圍或地點之一。日期 yyyy‑MM‑dd，本地時區。若所有過濾條件為空，不應呼叫。可與 get_current_location 聯用。";

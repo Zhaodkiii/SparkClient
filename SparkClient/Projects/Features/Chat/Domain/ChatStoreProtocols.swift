@@ -1,26 +1,38 @@
 import Foundation
 
-struct ChatPendingMessageBlock: Sendable {
+nonisolated struct ChatPendingMessageBlock: Sendable {
     let threadID: UUID
     let clientMessageID: UUID
     let block: ChatMessageBlock
 }
 
-// MARK: - 拆分后的存储边界（对齐 Signal 式 store 分层；实现仍可为单一 `CoreDataChatRepository`）
+/// A non-nil value replaces the local history boundary, including the end of history.
+nonisolated struct ChatHistoryBoundary: Sendable {
+    let before: String?
+    let expectedBefore: String?
+    let reloadWindow: Bool
 
-protocol ChatThreadStoring: Sendable {
+    init(before: String?, expectedBefore: String? = nil, reloadWindow: Bool = false) {
+        self.before = before
+        self.expectedBefore = expectedBefore
+        self.reloadWindow = reloadWindow
+    }
+}
+
+nonisolated struct ChatHistoryAnchor: Sendable {
+    let id: UUID
+    let date: Date
+}
+
+nonisolated protocol ChatThreadStoring: Sendable {
     func loadActiveThread() async -> ChatThread?
     func loadThread(id: UUID) async -> ChatThread?
-    func loadThreads() async -> [ChatThread]
-    /// 线程列表投影：每条线程仅聚合最新消息与未读数，避免对全量消息做 N 次加载。
     func loadThreadListItems() async -> [ChatThreadListItem]
     /// 单线程列表投影（用于 DB 通知后局部刷新一行）。
     func loadThreadListItem(threadID: UUID) async -> ChatThreadListItem?
-    func createThread(memberID: Int?, title: String, imageDeliveryModeRaw: String?, rolePrompt: String) async -> ChatThread
-    func setActiveThread(id: UUID) async
+    func createThread(memberID: Int?, title: String, imageDeliveryModeRaw: String?, rolePrompt: String) async throws -> ChatThread
     func updateThreadMemberBinding(threadID: UUID, memberID: Int?) async
     func updateThreadImageDeliveryMode(threadID: UUID, imageDeliveryModeRaw: String?) async
-    func updateThreadCurrentModelName(threadID: UUID, currentModelName: String?) async
     func updateThreadTitle(threadID: UUID, title: String) async
     func updateThreadGenerationConfig(
         threadID: UUID,
@@ -43,71 +55,34 @@ protocol ChatThreadStoring: Sendable {
         pinnedAt: Date?
     ) async
     func softDeleteThread(id: UUID) async
-    func loadPendingThreadDeletionIDs(limit: Int) async -> [UUID]
-    func removePendingThreadDeletionIDs(_ ids: [UUID]) async
-    func deleteThread(id: UUID) async
 }
 
-protocol ChatMessageStoring: Sendable {
-    func loadMessages(threadID: UUID, limit: Int?, before: Date?) async -> [ChatMessage]
+nonisolated protocol ChatMessageStoring: Sendable {
+    func loadMessages(threadID: UUID, limit: Int, before: Date?, beforeClientMessageID: UUID?) async -> [ChatMessage]
+    func loadMessages(threadID: UUID, limit: Int, after: Date, afterClientMessageID: UUID) async -> [ChatMessage]
     func loadMessages(clientMessageIDs: [UUID]) async -> [ChatMessage]
-    func loadUsageSummary(clientMessageID: UUID) async -> ChatMessageUsageSummary?
-    func countMessages(threadID: UUID) async -> Int
-    func latestServerActivity(for threadID: UUID) async -> Date?
     func appendMessage(_ message: ChatMessage) async throws -> ChatMessage
     func upsertLocalMessage(_ message: ChatMessage) async throws -> ChatMessage
-    func softDeleteMessage(clientMessageID: UUID) async
+    func softDeleteMessage(clientMessageID: UUID) async throws
     func updateMessageDeliveryState(clientMessageID: UUID, state: ChatDeliveryState, notifyUI: Bool) async
-    func applyPushMessageAck(
-        clientMessageID: UUID,
-        serverMessageID: String?,
-        serverUpdatedAt: Date,
-        notifyUI: Bool
-    ) async
     func updateMessageBlocks(clientMessageID: UUID, blocks: [ChatMessageBlock], markPendingForSync: Bool) async
     @discardableResult
     func upsertMessageBlock(clientMessageID: UUID, block: ChatMessageBlock, markPendingForSync: Bool) async -> Bool
-    func upsertRemoteMessages(_ messages: [ChatMessage], in threadID: UUID, enqueueAttachmentDownloadJobs: Bool) async
-    func loadOutboxMessages(limit: Int) async -> [ChatMessage]
-    func loadPendingMessageBlocks(limit: Int) async -> [ChatPendingMessageBlock]
-    func markMessageBlocksSynced(ids: [UUID]) async
     func appendUsageEvent(_ event: ChatMessageUsageEvent) async
     func upsertUsageSummary(_ summary: ChatMessageUsageSummary) async
 }
 
 extension ChatMessageStoring {
+    func loadMessages(threadID: UUID, limit: Int, before: Date? = nil) async -> [ChatMessage] {
+        await loadMessages(threadID: threadID, limit: limit, before: before, beforeClientMessageID: nil)
+    }
+
     func updateMessageDeliveryState(clientMessageID: UUID, state: ChatDeliveryState) async {
         await updateMessageDeliveryState(clientMessageID: clientMessageID, state: state, notifyUI: true)
     }
-
-    func applyPushMessageAck(
-        clientMessageID: UUID,
-        serverMessageID: String?,
-        serverUpdatedAt: Date
-    ) async {
-        await applyPushMessageAck(
-            clientMessageID: clientMessageID,
-            serverMessageID: serverMessageID,
-            serverUpdatedAt: serverUpdatedAt,
-            notifyUI: true
-        )
-    }
 }
 
-protocol ChatSyncMetadataStoring: Sendable {
-    func loadSyncCursor() async -> ChatSyncCursor?
-    func saveSyncCursor(_ cursor: ChatSyncCursor) async
-    func loadThreadSyncCursor() async -> ChatSyncCursor?
-    func saveThreadSyncCursor(_ cursor: ChatSyncCursor) async
-    func loadMessageSyncCursor(for threadID: UUID) async -> ChatSyncCursor?
-    func saveMessageSyncCursor(_ cursor: ChatSyncCursor, for threadID: UUID) async
-}
-
-protocol ChatRemoteThreadUpserting: Sendable {
-    func upsertRemoteThreads(_ threads: [ChatThread]) async
-}
-
-protocol ChatAttachmentDownloadStoring: Sendable {
+nonisolated protocol ChatAttachmentDownloadStoring: Sendable {
     func loadPendingAttachmentDownloadJobs(limit: Int) async -> [ChatAttachmentDownloadJobRecord]
     func updateAttachmentDownloadJob(
         id: UUID,
@@ -116,16 +91,40 @@ protocol ChatAttachmentDownloadStoring: Sendable {
     ) async
 }
 
-/// 聊天持久化门面：由 `CoreDataChatRepository` 等单一实现类满足全部子协议。
-protocol ChatRepository: ChatThreadStoring,
-    ChatMessageStoring,
-    ChatRemoteThreadUpserting,
-    ChatSyncMetadataStoring,
-    ChatAttachmentDownloadStoring {}
+nonisolated protocol ChatRepository: ChatThreadStoring, ChatMessageStoring, ChatAttachmentDownloadStoring {}
 
-extension ChatRepository {
-    /// 默认不入队附件后台下载（出站合并等路径保持原语义）。
-    func upsertRemoteMessages(_ messages: [ChatMessage], in threadID: UUID) async {
-        await upsertRemoteMessages(messages, in: threadID, enqueueAttachmentDownloadJobs: false)
+/// Only sync workers may advance a cursor or acknowledge a specific upload.
+nonisolated protocol ChatReplicaStore: ChatRepository {
+    func loadThreadSyncCursor() async -> ChatSyncCursor?
+    func loadMessageSyncCursor(for threadID: UUID) async -> ChatSyncCursor?
+    func historyAnchor(threadID: UUID, through: Date, excluding: [UUID]) async -> ChatHistoryAnchor?
+    func loadChatHistoryBefore(threadID: UUID) async -> String?
+    func loadPendingThreadDeletionIDs(limit: Int) async -> [UUID]
+    func removePendingThreadDeletionIDs(_ ids: [UUID], accountID: Int64) async throws
+    func loadOutboxMessages(limit: Int) async -> [ChatMessage]
+    func loadPendingMessageBlocks(limit: Int) async -> [ChatPendingMessageBlock]
+    func acknowledgeThreadUpload(_ sent: ChatThread, remote: ChatThread, accountID: Int64) async throws
+    func loadDirtyChatThreads() async -> [ChatThread]
+    func applyRemoteHistoryClear(threadID: UUID, through: Date, accountID: Int64) async throws
+    func currentChatAccountID() async -> Int64?
+    /// A pull page and its opaque download cursor are one durable unit.
+    func commitRemoteMessages(_ messages: [ChatMessage], threadID: UUID, cursor: ChatSyncCursor?, accountID: Int64, history: ChatHistoryBoundary?) async throws
+    func commitRemoteThreads(_ threads: [ChatThread], cursor: ChatSyncCursor?, accountID: Int64) async throws
+    func recoverInterruptedChatOperations(accountID: Int64) async throws
+    func acknowledgeUploads(messages: [ChatMessage], blocks: [ChatPendingMessageBlock], ack: ChatPushAckResponse, accountID: Int64) async throws
+}
+
+enum ChatStorageError: Error {
+    case staleAccount
+    case mismatchedThread
+    case duplicateMessage
+    case invalidReceipt
+}
+
+extension ChatReplicaStore {
+    func commitRemoteMessages(
+        _ messages: [ChatMessage], threadID: UUID, cursor: ChatSyncCursor?, accountID: Int64
+    ) async throws {
+        try await commitRemoteMessages(messages, threadID: threadID, cursor: cursor, accountID: accountID, history: nil)
     }
 }

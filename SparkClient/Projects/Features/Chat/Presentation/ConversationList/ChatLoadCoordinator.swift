@@ -1,33 +1,42 @@
 import Foundation
 
-/// 归并短时间内的多次 DB 通知 / 刷新请求，降低会话列表抖动。
-///
-/// 注意：这里必须是 throttle，而不是 debounce。流式 token 会持续写入 DB；
-/// 如果每次通知都取消并重排刷新，UI 会等到流暂停后才更新，体感会变成 1s+ 跳字。
+/// Coalesce IDs, never replace a pending update with a later notification.
+/// One drain per selected conversation, including while a read is suspended.
 @MainActor
 final class ChatLoadCoordinator {
-    private var pending: Task<Void, Never>?
-    private var latestOperation: (() async -> Void)?
+    private var thread: UUID?
+    private var pending: Set<UUID> = []
+    private var reload = false
+    private var worker: Task<Void, Never>?
 
-    /// - Parameters:
-    ///   - delayMs: 节流间隔。
-    ///   - operation: 实际刷新（例如重新拉一页消息）。
-    func schedule(delayMs: UInt64 = 120, operation: @escaping () async -> Void) {
-        latestOperation = operation
-        guard pending == nil else { return }
-        pending = Task { [delayMs] in
-            try? await Task.sleep(nanoseconds: delayMs * 1_000_000)
-            guard Task.isCancelled == false else { return }
-            let operation = latestOperation
-            latestOperation = nil
-            pending = nil
-            await operation?()
+    func schedule(threadID: UUID, ids: [UUID], operation: @escaping (Set<UUID>?) async -> Void) {
+        if thread != threadID { cancel() }
+        thread = threadID
+        if ids.isEmpty { reload = true }
+        if !reload { pending.formUnion(ids) }
+        guard worker == nil else { return }
+        worker = Task { [weak self] in
+            while let self, !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(32))
+                guard !Task.isCancelled else { return }
+                let batch = self.reload ? nil : self.pending
+                self.reload = false
+                self.pending.removeAll(keepingCapacity: true)
+                await operation(batch)
+                guard !Task.isCancelled else { return }
+                if self.pending.isEmpty && !self.reload {
+                    self.worker = nil
+                    return
+                }
+            }
         }
     }
 
     func cancel() {
-        pending?.cancel()
-        pending = nil
-        latestOperation = nil
+        worker?.cancel()
+        worker = nil
+        thread = nil
+        reload = false
+        pending.removeAll()
     }
 }

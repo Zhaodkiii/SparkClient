@@ -5,27 +5,23 @@ import Combine
 /// 遵循 MainActor 保证UI线程执行，ObservableObject 对外发布状态变更驱动UI刷新
 @MainActor
 final class ChatStateStore: ObservableObject {
-    /// 单条会话的消息分页状态结构体
-    private struct MessagePaging: Sendable {
-        /// 是否还有更多历史消息可加载
-        var hasMore: Bool
-        /// 是否正在加载更多历史消息
-        var isLoadingMore: Bool
-    }
+    let timeline = ChatTimelineStore()
 
     // MARK: - 会话列表 状态
     /// 所有聊天会话列表数据（对外只读）
     @Published private(set) var threadItems: [ChatThreadListItem] = []
-    /// 按会话ID分组存储对应的消息列表（key: 会话ID, value: 消息数组）
-    @Published private(set) var messagesByThread: [UUID: [ChatMessage]] = [:]
     /// 当前选中的会话ID
     @Published private(set) var selectedThreadID: UUID?
     /// 全局加载状态（会话/消息列表加载）
     @Published private(set) var isLoading = false
-    /// 消息发送中状态
-    @Published private(set) var isSending = false
-    /// 按会话ID记录对应会话的错误提示文案
-    @Published private(set) var threadErrorMessages: [UUID: String] = [:]
+    @Published private(set) var runs: [UUID: ChatGeneration] = [:]
+    private(set) var sessionEpoch = UUID()
+    var isSending: Bool { selectedThreadID.flatMap { runs[$0] } != nil }
+    func isGenerating(in threadID: UUID) -> Bool { runs[threadID] != nil }
+    private var optimistic: [UUID: ChatMessage] = [:]
+    private var liveBlocks: [UUID: [UUID: ChatMessageBlock]] = [:]
+    var onSessionReset: (() -> Void)?
+
 
     // MARK: - 输入框草稿 & 附件 状态
     /// 按会话ID存储输入框草稿内容（文本、附件、配置等）
@@ -37,41 +33,22 @@ final class ChatStateStore: ObservableObject {
     /// 选图后预处理/ OCR 附件状态（按附件ID维度管理）
     @Published private(set) var composerPreparedAttachmentStates: [UUID: ChatComposerPreparedAttachmentState] = [:]
 
-    // MARK: - 分页 & 滚动 & 视口锁定 状态
-    /// 按会话ID存储对应会话的消息分页配置
-    @Published private var messagePagingByThread: [UUID: MessagePaging] = [:]
-    /// 底部视口锁定的会话ID集合（防止会话切换/加载时页面异常滚动）
-    @Published private var bottomViewportLockedThreadIDs: Set<UUID> = []
-    /// 会话触底滚动请求计数：数值自增触发视图强制滚动到最新消息（如发送消息后）
-    @Published private(set) var scrollToBottomRequestGenerationByThread: [UUID: UInt64] = [:]
-
     // MARK: - 计算属性
     /// 当前选中的会话实体
     var selectedThread: ChatThread? {
         threadItems.first(where: { $0.id == selectedThreadID })?.thread
     }
 
-    /// 当前选中会话的所有展示消息
-    var selectedMessages: [ChatMessage] {
-        guard let selectedThreadID else { return [] }
-        return conversationListItems(for: selectedThreadID)
-    }
-
-    // MARK: - 消息数据查询
-    /// 获取指定会话纯本地持久化消息（不含流式占位消息）
     func persistedMessages(for threadID: UUID) -> [ChatMessage] {
-        messagesByThread[threadID] ?? []
-    }
-
-    /// 获取会话列表最终展示消息（持久化消息 + 流式消息，避免列表ID抖动）
-    func conversationListItems(for threadID: UUID) -> [ChatMessage] {
-        messagesByThread[threadID] ?? []
+        timeline[threadID].rows
     }
 
     // MARK: - 会话列表 操作
     /// 全量更新会话列表，并自动修正选中态
     func setThreads(_ items: [ChatThreadListItem]) {
-        threadItems = items
+        let retained = Set(items.map(\.id))
+        for old in threadItems where !retained.contains(old.id) { evict(old.id) }
+        if threadItems != items { threadItems = items }
         // 如果当前选中会话已不在列表中，自动切换为列表第一个
         if let selectedThreadID, items.contains(where: { $0.id == selectedThreadID }) == false {
             self.selectedThreadID = items.first?.id
@@ -84,11 +61,20 @@ final class ChatStateStore: ObservableObject {
 
     /// 新增/更新单条会话，并按最新消息时间倒序重排（数据库通知局部刷新使用）
     func upsertThreadListItem(_ item: ChatThreadListItem) {
-        // 移除同ID旧数据，追加新数据
-        var next = threadItems.filter { $0.id != item.id }
-        next.append(item)
-        // 按最新消息时间降序排序
-        threadItems = next.sorted { $0.latestMessageAt > $1.latestMessageAt }
+        var next = threadItems
+        if let old = next.firstIndex(where: { $0.id == item.id }) {
+            guard next[old] != item else { return }
+            next.remove(at: old)
+        }
+        let index = next.firstIndex { other in
+            if item.thread.isPinned != other.thread.isPinned { return item.thread.isPinned }
+            if item.thread.isPinned, item.thread.pinnedAt != other.thread.pinnedAt {
+                return (item.thread.pinnedAt ?? .distantPast) > (other.thread.pinnedAt ?? .distantPast)
+            }
+            return item.latestMessageAt > other.latestMessageAt
+        }
+        next.insert(item, at: index ?? next.endIndex)
+        threadItems = next
         // 无选中会话时默认选中第一条
         if selectedThreadID == nil {
             selectedThreadID = threadItems.first?.id
@@ -97,6 +83,7 @@ final class ChatStateStore: ObservableObject {
 
     /// 移除指定会话（软删除场景），并同步修正选中态
     func removeThreadListItem(id: UUID) {
+        evict(id)
         threadItems.removeAll { $0.id == id }
         // 删除的是当前选中会话，则自动选中列表第一条
         if selectedThreadID == id {
@@ -104,9 +91,20 @@ final class ChatStateStore: ObservableObject {
         }
     }
 
+    private func evict(_ id: UUID) {
+        discardRun(for: id)
+        timeline.remove(id)
+        newlyCreatedThreadMarkers[id] = nil
+        for attachment in composerDrafts[id]?.attachments ?? [] {
+            composerAttachmentUploadProgress[attachment.id] = nil
+            composerPreparedAttachmentStates[attachment.id] = nil
+        }
+        composerDrafts[id] = nil
+    }
+
     /// 手动设置当前选中的会话ID
     func setSelectedThreadID(_ threadID: UUID?) {
-        selectedThreadID = threadID
+        if selectedThreadID != threadID { selectedThreadID = threadID }
     }
 
     // MARK: - 新建对话触发标记（CHAT-000028 3.3）
@@ -142,114 +140,53 @@ final class ChatStateStore: ObservableObject {
         return createdAt
     }
 
-    // MARK: - 消息数据 全量/更新/追加
-    /// 全量替换指定会话的消息列表，并更新分页「是否还有更多」状态
-    func setMessages(
-        _ messages: [ChatMessage],
-        for threadID: UUID,
-        hasMore: Bool? = nil
-    ) {
-        var previousByClientID: [UUID: ChatMessage] = [:]
-        for message in messagesByThread[threadID] ?? [] {
-            previousByClientID[message.clientMessageID] = message
-        }
-        let mergedMessages = messages.map { message in
-            guard let previous = previousByClientID[message.clientMessageID] else { return message }
-            return message.mergingLocalInlineToolInteractionBlocks(from: previous)
-        }
-        messagesByThread[threadID] = mergedMessages
-        if let hasMore {
-            // 保留原有加载状态，仅更新是否有更多
-            let current = messagePagingByThread[threadID] ?? MessagePaging(hasMore: hasMore, isLoadingMore: false)
-            messagePagingByThread[threadID] = MessagePaging(hasMore: hasMore, isLoadingMore: current.isLoadingMore)
-        }
+    func removeMessage(_ id: UUID, from threadID: UUID) {
+        timeline.mutate(threadID) { $0.remove(id) }
     }
 
-    /// 增量更新已有消息（根据客户端消息ID匹配替换，局部刷新）
-    func updateMessages(_ messages: [ChatMessage], for threadID: UUID) {
-        guard messages.isEmpty == false else { return }
-        var current = messagesByThread[threadID] ?? []
-        guard current.isEmpty == false else { return }
-        // 转为字典：clientMessageID -> 消息实体，提升查询效率
-        let replacements = Dictionary(uniqueKeysWithValues: messages.map { ($0.clientMessageID, $0) })
-        var changed = false
-
-        // 遍历替换变更的消息
-        for index in current.indices {
-            let id = current[index].clientMessageID
-            if let replacement = replacements[id]?.mergingLocalInlineToolInteractionBlocks(from: current[index]),
-               replacement != current[index] {
-                current[index] = replacement
-                changed = true
+    /// A persisted block may lag the live text checkpoint. Overlay only
+    /// newer revisions and keep local tool continuations on the same row.
+    private func project(_ rows: [ChatMessage], in id: UUID) -> [ChatMessage] {
+        let previous = Dictionary(timeline[id].rows.map { ($0.clientMessageID, $0) }, uniquingKeysWith: { _, last in last })
+        return rows.compactMap { message in
+            guard message.threadID == id, !message.isTombstone else { return nil }
+            let merged = previous[message.clientMessageID].map { message.mergingLocalInlineToolInteractionBlocks(from: $0) }
+            let row = applyingLiveBlocks(merged ?? message)
+            if let run = runs[id], run.id == row.clientMessageID, run.live.message != row {
+                run.live.message = row
             }
-        }
-        // 有变更才回写，减少状态刷新
-        if changed {
-            messagesByThread[threadID] = current
+            return row
         }
     }
 
-    /// 向前追加历史消息（加载更早的消息，插在列表头部）
-    func prependMessages(_ messages: [ChatMessage], for threadID: UUID, hasMore: Bool) {
-        // 无新消息仅更新分页状态
-        guard messages.isEmpty == false else {
-            let current = messagePagingByThread[threadID] ?? MessagePaging(hasMore: hasMore, isLoadingMore: false)
-            messagePagingByThread[threadID] = MessagePaging(hasMore: hasMore, isLoadingMore: current.isLoadingMore)
-            return
+    func setMessages(_ messages: [ChatMessage], for id: UUID, hasMore: Bool? = nil, hasLater: Bool = false) {
+        var visible = project(messages, in: id)
+        if let echo = optimistic[id], !visible.contains(where: { $0.clientMessageID == echo.clientMessageID }) {
+            visible.append(echo)
         }
-        let current = messagesByThread[threadID] ?? []
-        // 去重：过滤掉列表中已存在的消息
-        let existingIDs = Set(current.map(\.id))
-        let mergedPrefix = messages.filter { existingIDs.contains($0.id) == false }
-        // 新消息拼接到头部
-        messagesByThread[threadID] = mergedPrefix + current
-        // 更新分页状态
-        let paging = messagePagingByThread[threadID] ?? MessagePaging(hasMore: hasMore, isLoadingMore: false)
-        messagePagingByThread[threadID] = MessagePaging(hasMore: hasMore, isLoadingMore: paging.isLoadingMore)
+        timeline.mutate(id) { $0.replace(visible, earlier: hasMore ?? $0.hasEarlier, later: hasLater) }
     }
 
-    // MARK: - 消息分页状态管理
-    /// 设置指定会话「加载更多」的加载中状态
-    func setLoadingMore(_ loading: Bool, for threadID: UUID) {
-        let current = messagePagingByThread[threadID] ?? MessagePaging(hasMore: true, isLoadingMore: false)
-        messagePagingByThread[threadID] = MessagePaging(hasMore: current.hasMore, isLoadingMore: loading)
+    func mergePage(_ messages: [ChatMessage], for id: UUID, direction: ChatMessageWindow.Direction, more: Bool) {
+        let page = project(messages, in: id)
+        timeline.mutate(id) { $0.apply(page, direction: direction, hasMore: more) }
     }
 
-    /// 查询指定会话是否还有更多历史消息
-    func hasMoreMessages(for threadID: UUID) -> Bool {
-        messagePagingByThread[threadID]?.hasMore ?? false
+    func integrate(_ batch: [ChatMessage], threadID: UUID, removed: Set<UUID> = []) {
+        let changes = project(batch, in: threadID)
+        let preserve = timeline.isReviewing(threadID)
+        timeline.mutate(threadID) { $0.apply(changes, removed: removed, retainViewport: preserve) }
     }
 
-    /// 查询指定会话是否正在加载更多历史消息
-    func isLoadingMoreMessages(for threadID: UUID) -> Bool {
-        messagePagingByThread[threadID]?.isLoadingMore ?? false
+    func updateMessages(_ messages: [ChatMessage], for threadID: UUID) {
+        let visible = Set(timeline[threadID].rows.map(\.clientMessageID))
+        let updates = messages.filter { visible.contains($0.clientMessageID) }
+        if !updates.isEmpty { integrate(updates, threadID: threadID) }
     }
 
-    // MARK: - 底部视口锁定（滚动防护）
-    /// 开启指定会话底部视口锁定（会话初始化/加载时防止异常滚动）
-    func beginBottomViewportLock(for threadID: UUID) {
-        bottomViewportLockedThreadIDs.insert(threadID)
-    }
-
-    /// 解除指定会话底部视口锁定
-    func endBottomViewportLock(for threadID: UUID) {
-        bottomViewportLockedThreadIDs.remove(threadID)
-    }
-
-    /// 判断指定会话是否处于底部视口锁定状态
-    func isBottomViewportLocked(for threadID: UUID) -> Bool {
-        bottomViewportLockedThreadIDs.contains(threadID)
-    }
-
-    // MARK: - 滚动到底部 触发逻辑
-    /// 发起「滚动到最新消息」请求（计数自增驱动视图刷新滚动）
-    func requestScrollToBottom(for threadID: UUID) {
-        scrollToBottomRequestGenerationByThread[threadID, default: 0] &+= 1
-    }
-
-    /// 获取当前会话滚动请求计数
-    func scrollToBottomRequestGeneration(for threadID: UUID) -> UInt64 {
-        scrollToBottomRequestGenerationByThread[threadID] ?? 0
+    func requestScrollToBottom(for id: UUID) {
+        timeline.setReviewing(id, false)
+        timeline.mutate(id) { $0.scrollRequest &+= 1 }
     }
 
     // MARK: - 输入框草稿 文本管理
@@ -499,46 +436,107 @@ final class ChatStateStore: ObservableObject {
     }
 
     /// 设置消息发送中状态
-    func setSending(_ value: Bool) {
-        isSending = value
-    }
-
-    /// 为当前选中会话设置错误提示
-    func setError(_ message: String?) {
-        setError(message, for: selectedThreadID)
-    }
-
-    /// 为指定会话设置/清空错误提示（自动去除首尾空白）
-    func setError(_ message: String?, for threadID: UUID?) {
-        guard let threadID else { return }
-        let trimmed = message?.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let trimmed, trimmed.isEmpty == false {
-            threadErrorMessages[threadID] = trimmed
-        } else {
-            threadErrorMessages.removeValue(forKey: threadID)
+    func consumeDraft(for thread: UUID) {
+        updateComposerDraft(for: thread) {
+            $0.text = ""
+            $0.attachments = []
+            $0.pendingHealthResourceRefs = []
+            $0.previewSelection = nil
         }
     }
 
-    /// 获取指定会话的错误文案
-    func errorMessage(for threadID: UUID?) -> String? {
-        guard let threadID else { return nil }
-        return threadErrorMessages[threadID]
+    func releasePreparedAttachments(_ draft: ChatComposerDraft) {
+        for item in draft.attachments {
+            composerPreparedAttachmentStates[item.id] = nil
+            composerAttachmentUploadProgress[item.id] = nil
+        }
+    }
+
+    func restoreUnsent(_ original: ChatComposerDraft, for thread: UUID) {
+        updateComposerDraft(for: thread) { next in
+            next.text = [original.text, next.text].filter { !$0.isEmpty }.joined(separator: "\n")
+            next.attachments = original.attachments + next.attachments
+            next.pendingHealthResourceRefs = original.pendingHealthResourceRefs + next.pendingHealthResourceRefs
+        }
+    }
+
+    func begin(_ run: ChatGeneration) {
+        runs[run.threadID] = run
+    }
+
+    func finish(_ run: ChatGeneration) {
+        guard runs[run.threadID] === run else { return }
+        liveBlocks[run.id] = nil
+        optimistic[run.threadID] = nil
+        runs[run.threadID] = nil
+    }
+
+    func discardRun(for thread: UUID) {
+        if let run = runs[thread] {
+            run.cancel()
+            finish(run)
+        }
+    }
+
+    func showPending(_ message: ChatMessage) {
+        optimistic[message.threadID] = message
+        integrate([message], threadID: message.threadID)
+    }
+
+    func reconcilePending(threadID: UUID, saved: Bool) {
+        guard let echo = optimistic.removeValue(forKey: threadID) else { return }
+        if !saved {
+            removeMessage(echo.clientMessageID, from: threadID)
+        }
+    }
+
+    func renderLive(_ blocks: [ChatMessageBlock], for run: ChatGeneration) {
+        guard runs[run.threadID] === run else { return }
+        for block in blocks {
+            if let old = liveBlocks[run.id]?[block.id], old.revision >= block.revision { continue }
+            liveBlocks[run.id, default: [:]][block.id] = block
+        }
+        guard let previous = timeline[run.threadID].rows.last(where: { $0.clientMessageID == run.id }) else { return }
+        let next = applyingLiveBlocks(previous)
+        if next != run.live.message { run.live.message = next }
+    }
+
+    func liveRow(for message: ChatMessage) -> ChatLiveRow {
+        guard message.deliveryState == .sending, let run = runs[message.threadID],
+              run.id == message.clientMessageID else { return .idle }
+        return run.live
+    }
+
+    private func applyingLiveBlocks(_ message: ChatMessage) -> ChatMessage {
+        guard message.deliveryState == .sending, let overlay = liveBlocks[message.clientMessageID] else { return message }
+        var blocks = message.blocks
+        for block in overlay.values {
+            if let index = blocks.firstIndex(where: { $0.id == block.id }) {
+                if blocks[index].revision < block.revision { blocks[index] = block }
+            } else {
+                blocks.append(block)
+            }
+        }
+        return message.replacingBlocks(blocks.sorted { ($0.orderKey ?? 0) < ($1.orderKey ?? 0) })
     }
 
     // MARK: - 账号切换 全量重置
     /// 切换登录账号时，清空所有内存状态，防止数据串号
     func resetForSessionSwitch() {
         threadItems = []
-        messagesByThread = [:]
+        timeline.reset()
         selectedThreadID = nil
         isLoading = false
-        isSending = false
-        threadErrorMessages = [:]
+        sessionEpoch = UUID()
+        for run in runs.values { run.cancel() }
+        runs.removeAll()
+        optimistic.removeAll()
+        liveBlocks.removeAll()
+        onSessionReset?()
         composerDrafts = [:]
         composerStartupPreferences = .default
         composerAttachmentUploadProgress = [:]
         composerPreparedAttachmentStates = [:]
-        messagePagingByThread = [:]
     }
 
     // MARK: - 内部工具方法

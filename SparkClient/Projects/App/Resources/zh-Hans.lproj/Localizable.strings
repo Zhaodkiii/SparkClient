@@ -108,8 +108,14 @@
 "onboarding.agent.action.custom" = "自定义";
 "onboarding.agent.templates.title" = "健康智能体模板";
 "onboarding.agent.action.create_from_template" = "使用模板创建";
-"onboarding.start.title" = "准备好了";
-"onboarding.start.subtitle" = "成员档案已经就绪。进入 Spark 后，可以继续上传医疗文档、创建知识库或开始一段 AI 对话。";
+"onboarding.start.title" = "一切就绪";
+"onboarding.start.subtitle" = "成员档案已创建";
+"onboarding.start.members.title" = "家庭健康档案";
+"onboarding.start.members.subtitle" = "分别管理自己和家人的健康资料";
+"onboarding.start.reports.title" = "AI 报告解读";
+"onboarding.start.reports.subtitle" = "上传报告，查看关键指标和异常提示";
+"onboarding.start.medication.title" = "用药记录";
+"onboarding.start.medication.subtitle" = "拍摄药盒，识别药品并记录用药";
 
 "home.title" = "首页";
 "home.loading" = "加载首页摘要…";
@@ -1134,6 +1140,14 @@
 "chat.thread.create_failed" = "新建对话失败，请稍后再试";
 "chat.input.placeholder" = "请输入你的问题";
 "chat.input.send" = "发送";
+"chat.close.keep_generating" = "返回，继续生成";
+"chat.message.confirm_delete" = "删除这条消息？";
+"chat.message.delete_synced" = "删除操作会同步到其他设备。";
+"chat.timeline.load_newer" = "加载较新的消息";
+"chat.timeline.latest" = "回到最新消息";
+"chat.timeline.loading_older" = "正在加载更早消息";
+"chat.timeline.load_older" = "加载更早消息";
+"chat.ask_report.unavailable" = "未能读取引用的健康资料，请确认成员和资料后重试。";
 "chat.input.stop" = "停止生成";
 "chat.attachments.button" = "添加附件";
 "chat.attachments.title" = "添加到消息";
@@ -1262,7 +1276,7 @@
 "chat.management.clear_records" = "清空聊天记录";
 "chat.management.clear_action" = "清空";
 "chat.management.clear_confirm_title" = "确认清空聊天记录？";
-"chat.management.clear_confirm_message" = "仅清空当前会话消息，保留会话参数设置。";
+"chat.management.clear_confirm_message" = "将清空此会话在所有设备上的历史消息，保留会话设置。";
 "chat.management.print_debug_info" = "打印调试信息";
 "chat.system_message.menu" = "设置系统消息";
 "chat.system_message.nav_title" = "系统消息设置";
@@ -1412,7 +1426,7 @@
 "chat.health_resource_conversation.close.title" = "关闭对话？";
 "chat.health_resource_conversation.close.continue" = "继续对话";
 "chat.health_resource_conversation.close.stop" = "停止并关闭";
-"chat.health_resource_conversation.close.message" = "当前回答仍在生成，请停止生成后再关闭全屏对话。";
+"chat.health_resource_conversation.close.message" = "回答仍在生成。返回后可以在应用内继续生成，也可以停止回答。";
 "chat.health_resource_conversation.action" = "咨询当前资料";
 "chat.health_resource_conversation.action.hint" = "打开对话并自动带入当前健康资料";
 "chat.health_resource_conversation.invalid_resource" = "当前健康资料暂时无法开启对话。";
@@ -4139,7 +4153,7 @@
 "ai_settings.weather.preview.wind" = "风速";
 "ai_settings.weather.preview.humidity" = "湿度";
 "ai_settings.weather.preview.precipitation" = "降水概率";
-"ai_settings.weather.preview.source_format" = "Weather data: %@";
+"ai_settings.weather.preview.source_format" = "天气数据来源：%@";
 "ai_settings.weather.preview.apple_legal_attribution" = "Legal Attribution";
 "chat.billing.free" = "免费";
 "chat.billing.tokens" = "tokens";
@@ -4164,3 +4178,31 @@
 "settings.subscription.syncing" = "权益同步中…";
 "settings.subscription.sync_pending" = "权益同步将在网络恢复后自动重试。";
 "settings.subscription.binding_required" = "正在连接购买服务，请稍后重试。";
+"chat.task.generated" = "AI 生成";
+"chat.progress.thinking" = "正在思考…";
+"chat.progress.tools" = "正在使用工具…";
+"chat.progress.reply" = "正在回复…";
+"chat.progress.complete" = "已完成";
+"chat.progress.failed" = "未完成";
+"chat.progress.count" = "%d 次调用";
+"chat.route.driving" = "驾车";
+"chat.route.transit" = "公交";
+"chat.tool_preview.technical" = "查看调用参数与输出";
+"chat.step.visualization.title" = "步数数据";
+"chat.energy.visualization.title" = "能量数据";
+"chat.nutrition_read.visualization.title" = "营养数据";
+"chat.step.daily_trend.title" = "每日步数趋势";
+"chat.step.daily_comparison.title" = "每日步数对比";
+"chat.energy.daily_trend.title" = "每日能量趋势";
+"chat.energy.daily_comparison.title" = "每日能量对比";
+"chat.health_metric.more_hours_format" = "还有 %d 个时段";
+"chat.nutrition_read.total" = "合计";
+"chat.healthkit.write.attribution" = "确认后可通过 Apple HealthKit 将数据写入 iPhone 的「健康」App。";
+"chat.nutrition_read.read_only_hint" = "此卡片只展示已读取的营养数据。AI 生成的营养卡片可在确认后写入「健康」App。";
+"medical_record.medicine_box.title" = "药箱";
+
+"task.field.unspecified" = "未指定";
+
+"task.preview.unavailable" = "此任务卡已更新，请返回对话查看。";
+
+"task.detail.load_failed" = "暂时无法读取任务，请检查网络或成员访问权限。";

@@ -20,8 +20,14 @@ final class DefaultMedicalRecordRepository: MedicalRecordRepository, @unchecked 
     ///   - limit: 最多返回条数，最小为 1。
     /// - Returns: 合并后的统一医疗记录时间线。
     func loadRecords(memberID: Int, limit: Int) async -> [MedicalRecord] {
+        async let caseRowsRequest: [SparkMedicalSyncAPI.RemoteMedicalCase] = (try? await medicalQueryAPI.listMedicalCases(memberID: memberID)) ?? []
+        async let visitRowsRequest: [SparkMedicalSyncAPI.RemoteVisit] = (try? await medicalQueryAPI.listVisits(memberID: memberID)) ?? []
+        async let surgeryRowsRequest: [SparkMedicalSyncAPI.RemoteSurgery] = (try? await medicalQueryAPI.listSurgeries(memberID: memberID)) ?? []
+        async let followUpRowsRequest: [SparkMedicalSyncAPI.RemoteFollowUp] = (try? await medicalQueryAPI.listFollowUps(memberID: memberID)) ?? []
+        async let examRowsRequest: [SparkMedicalSyncAPI.RemoteExaminationReport] = (try? await medicalQueryAPI.listExaminationReports(memberID: memberID)) ?? []
+        async let planRowsRequest: [SparkMedicalSyncAPI.RemoteMedicationPlan] = (try? await medicalQueryAPI.listMedicationPlans(memberID: memberID)) ?? []
         // 病例
-        let caseRows: [SparkMedicalSyncAPI.RemoteMedicalCase] = (try? await medicalQueryAPI.listMedicalCases(memberID: memberID)) ?? []
+        let caseRows = await caseRowsRequest
         let cases = caseRows.map {
                 MedicalRecord(
                     id: $0.id,
@@ -33,7 +39,7 @@ final class DefaultMedicalRecordRepository: MedicalRecordRepository, @unchecked 
                 )
             }
         // 就诊
-        let visitRows: [SparkMedicalSyncAPI.RemoteVisit] = (try? await medicalQueryAPI.listVisits(memberID: memberID)) ?? []
+        let visitRows = await visitRowsRequest
         let visits = visitRows.map {
                 MedicalRecord(
                     id: $0.id,
@@ -45,7 +51,7 @@ final class DefaultMedicalRecordRepository: MedicalRecordRepository, @unchecked 
                 )
             }
         // 手术
-        let surgeryRows: [SparkMedicalSyncAPI.RemoteSurgery] = (try? await medicalQueryAPI.listSurgeries(memberID: memberID)) ?? []
+        let surgeryRows = await surgeryRowsRequest
         let surgeries = surgeryRows.map {
                 MedicalRecord(
                     id: $0.id,
@@ -57,7 +63,7 @@ final class DefaultMedicalRecordRepository: MedicalRecordRepository, @unchecked 
                 )
             }
         // 随访
-        let followUpRows: [SparkMedicalSyncAPI.RemoteFollowUp] = (try? await medicalQueryAPI.listFollowUps(memberID: memberID)) ?? []
+        let followUpRows = await followUpRowsRequest
         let followUps = followUpRows.map {
                 MedicalRecord(
                     id: $0.id,
@@ -70,7 +76,7 @@ final class DefaultMedicalRecordRepository: MedicalRecordRepository, @unchecked 
             }
 
         // 检查报告
-        let examRows: [SparkMedicalSyncAPI.RemoteExaminationReport] = (try? await medicalQueryAPI.listExaminationReports(memberID: memberID)) ?? []
+        let examRows = await examRowsRequest
         let exams = examRows.map {
                 MedicalRecord(
                     id: $0.id,
@@ -83,7 +89,7 @@ final class DefaultMedicalRecordRepository: MedicalRecordRepository, @unchecked 
             }
 
         // 服药计划
-        let planRows: [SparkMedicalSyncAPI.RemoteMedicationPlan] = (try? await medicalQueryAPI.listMedicationPlans(memberID: memberID)) ?? []
+        let planRows = await planRowsRequest
         let medications = planRows.map {
                 MedicalRecord(
                     id: $0.id,
