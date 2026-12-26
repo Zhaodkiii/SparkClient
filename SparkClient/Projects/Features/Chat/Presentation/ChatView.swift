@@ -37,6 +37,8 @@ struct ChatView: View {
     let leadingAction: ChatLeadingAction?
     /// 仅 fullScreenCover 场景注入；普通 NavigationStack 场景保持系统返回按钮。
     let onClose: (() -> Void)?
+    let embeddedInCare: Bool
+    let moduleActive: Bool
     /// 引导卡片滑块 → 健康首页 destination（CHAT-000025）；nil 时滑块降级为纯展示。
     var guideHomeDestinationBuilder: ChatGuideHomeDestinationBuilder? = nil
     
@@ -63,6 +65,11 @@ struct ChatView: View {
     )
     @State private var sendsOriginalImagesToAITemporarily = false
     @State private var isShowingGuideAddDevice = false
+    private struct MemberRequest: Identifiable {
+        let id: UUID
+        let taskName: String?
+    }
+    @State private var memberRequest: MemberRequest?
     
     /// CHAT-000030：详情页运行时唯一业务 thread 来源（右上角新建后原地切换）。
     private var currentThreadID: UUID {
@@ -101,6 +108,8 @@ struct ChatView: View {
         aiSettingsViewModel: AISettingsViewModel,
         autoSmallTaskCoordinator: ChatAutoSmallTaskCoordinator? = nil,
         guideHomeDestinationBuilder: ChatGuideHomeDestinationBuilder? = nil,
+        embeddedInCare: Bool = false,
+        moduleActive: Bool = true,
         leadingAction: ChatLeadingAction? = nil,
         onClose: (() -> Void)? = nil
     ) {
@@ -118,6 +127,8 @@ struct ChatView: View {
         self.guideHomeDestinationBuilder = guideHomeDestinationBuilder
         self.leadingAction = leadingAction
         self.onClose = onClose
+        self.embeddedInCare = embeddedInCare
+        self.moduleActive = moduleActive
         self.stateStore.setComposerStartupPreferences(aiSettingsViewModel.snapshot.chatComposerStartupPreferences)
     }
     
@@ -151,22 +162,14 @@ struct ChatView: View {
                     detailViewModel.removeComposerAttachment(id: attachmentID, for: currentThreadID)
                 },
                 smallTasks: composerAssociatedSmallTasks,
-                onSmallTaskTapped: { task in
-                    KeyboardDismissHelper.dismissKeyboard()
-                    detailViewModel.delivery.startSmallTask(
-                        task, in: currentThreadID,
-                        sendsOriginalImagesToAI: sendsOriginalImagesToAITemporarily
-                    )
-                }
+                onSmallTaskTapped: performComposerTask
             )
         case .hanlin:
             HanlinChatComposerView(
                 threadID: currentThreadID,
-                modelReasoning: detailViewModel.reasoningToolbarContext,
                 stateStore: stateStore,
                 memberContextStore: homeViewModel.memberContextStoreForBinding,
-                aiSettingsViewModel: aiSettingsViewModel,
-                boundMemberID: stateStore.selectedThread?.memberID,
+                boundMemberID: currentSubjectID,
                 modelRows: detailViewModel.chatScenarioModels,
                 smallTasks: composerAssociatedSmallTasks,
                 initialCompleteData: homeViewModel.dashboard?.medical.completeData,
@@ -180,13 +183,7 @@ struct ChatView: View {
                     KeyboardDismissHelper.dismissKeyboard()
                     detailViewModel.delivery.cancelCurrentGeneration(in: currentThreadID)
                 },
-                onSmallTaskTapped: { task in
-                    KeyboardDismissHelper.dismissKeyboard()
-                    detailViewModel.delivery.startSmallTask(
-                        task, in: currentThreadID,
-                        sendsOriginalImagesToAI: sendsOriginalImagesToAITemporarily
-                    )
-                },
+                onSmallTaskTapped: performComposerTask,
                 onAttachmentsPicked: { attachments in
                     detailViewModel.enqueueComposerAttachments(attachments, for: currentThreadID)
                 },
@@ -194,13 +191,17 @@ struct ChatView: View {
                     detailViewModel.removeComposerAttachment(id: attachmentID, for: currentThreadID)
                 },
                 onSetMemberBinding: { memberID in
-                    Task { await detailViewModel.updateThreadMemberBinding(memberID, for: currentThreadID) }
+                    startConsultation(for: memberID)
                 },
                 onMaxHealthRefsReached: {
                     detailViewModel.notifyAskReportMaxRefsReached()
                 },
                 onPresentAskReportPicker: {
-                    detailViewModel.presentAskReportPicker(for: currentThreadID, memberID: stateStore.selectedThread?.memberID)
+                    if let id = currentSubjectID {
+                        detailViewModel.presentAskReportPicker(for: currentThreadID, memberID: id)
+                    } else {
+                        memberRequest = MemberRequest(id: currentThreadID, taskName: nil)
+                    }
                 },
                 onPersistSelectedChatModel: { modelName in
                     Task { await detailViewModel.updateThreadModel(modelName, for: currentThreadID) }
@@ -253,7 +254,25 @@ struct ChatView: View {
         // 2. 根据模型关联的 taskCodes，从字典中取出对应的小任务（过滤不存在的）
         return row.relatedTaskCodes.compactMap { tasksByCode[normalizeTaskCode($0)] }
     }
-    
+
+    private var currentSubjectID: Int? {
+        stateStore.threadItems.first(where: { $0.id == currentThreadID })?.thread.memberID
+    }
+
+    private func performComposerTask(_ task: SmallTask) {
+        KeyboardDismissHelper.dismissKeyboard()
+        let publicTools = ChatOrchestratorInferenceOptions.default
+            .scopedToConsultation(memberID: nil).allowedToolNames ?? []
+        if currentSubjectID == nil, !Set(task.toolList).isSubset(of: publicTools) {
+            memberRequest = MemberRequest(id: currentThreadID, taskName: task.name)
+            return
+        }
+        detailViewModel.delivery.startSmallTask(
+            task, in: currentThreadID,
+            sendsOriginalImagesToAI: sendsOriginalImagesToAITemporarily
+        )
+    }
+
     // MARK: - 工具方法
     /// 标准化任务编码：去空格 + 转小写（确保匹配不受大小写/空格影响）
     private func normalizeTaskCode(_ value: String) -> String {
@@ -268,7 +287,7 @@ struct ChatView: View {
     private var navigationDecoratedLayout: some View {
         
         baseLayout
-            .navigationTitle(stateStore.selectedThread?.listDisplayTitle ?? L10n.text("chat.title"))
+            .navigationTitle(embeddedInCare ? "" : (stateStore.selectedThread?.listDisplayTitle ?? L10n.text("chat.title")))
             .navigationBarTitleDisplayMode(.inline)
             .navigationBarBackButtonHidden(onClose != nil && leadingAction != nil)
             .navigationDestination(item: $messageNavigationCoordinator.activeSmallTaskPayload) { payload in
@@ -392,119 +411,128 @@ struct ChatView: View {
                     }
                 }
                 
-                // CHAT-000030：新建对话按钮与设置菜单合并到同一 ToolbarItemGroup，
-                // 避免 .topBarTrailing / .navigationBarTrailing 混用在部分 iOS 版本排列不稳定。
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button {
-                        detailViewModel.toolInteractionCoordinator.presentConversationList()
-                    } label: {
-                        Image(systemName: "bubble.left.and.bubble.right")
-                    }
-                    .accessibilityLabel(
-                        L10n.text("chat.conversation_list.open", fallback: "对话列表")
-                    )
-                    
-                    // CHAT-000030：详情页右上角新建对话（当前详情内部切换 thread，不跳转）。
-                    Button {
-                        Task { await createThreadInsideCurrentChat() }
-                    } label: {
-                        if isCreatingThreadInDetail {
-                            ProgressView()
-                        } else {
-                            Image(systemName: "plus.bubble")
-                        }
-                    }
-                    .disabled(isCreatingThreadInDetail)
-                    .accessibilityLabel(L10n.text("chat.thread.new", fallback: "新建对话"))
-#if DEBUG
-                    Menu {
-                        Menu(L10n.text("chat.settings.menu"), systemImage: "slider.horizontal.3") {
-                            Button {
-                                presentParameterCard(.temperature)
-                            } label: {
-                                Label(L10n.text("chat.settings.temperature.title"), systemImage: "thermometer.variable")
+                if moduleActive {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu {
+                            Section(stateStore.selectedThread?.listDisplayTitle ?? L10n.text("chat.title")) {
+                                conversationActions
                             }
-                            Button {
-                                presentParameterCard(.topP)
-                            } label: {
-                                Label(L10n.text("chat.settings.top_p.title"), systemImage: "percent")
-                            }
-                            Button {
-                                presentParameterCard(.maxTokens)
-                            } label: {
-                                Label(L10n.text("chat.settings.max_tokens.title"), systemImage: "textformat.size")
-                            }
-                            Button {
-                                presentParameterCard(.maxMessages)
-                            } label: {
-                                Label(L10n.text("chat.settings.max_messages.title"), systemImage: "message.badge")
-                            }
-                            Button {
-                                presentParameterCard(.imageDeliveryMode)
-                            } label: {
-                                Label(L10n.text("chat.settings.image_delivery.title"), systemImage: "photo.on.rectangle.angled")
-                            }
-                        }
-                        Divider()
-                        
-                        Menu(L10n.text("chat.management.records_menu"), systemImage: "bubble.left.and.bubble.right") {
-                            Button {
-                                presentParameterCard(.imageDeliveryMode)
-                            } label: {
-                                Label(L10n.text("chat.image_delivery.menu"), systemImage: "photo.on.rectangle.angled")
-                            }
-                            Button {
-                                presentParameterCard(.maxMessages)
-                            } label: {
-                                Label(L10n.text("chat.management.context_window"), systemImage: "rectangle.compress.vertical")
-                            }
-                            Button {
-                                exportChatRecordsToDebugLog()
-                            } label: {
-                                Label(L10n.text("chat.management.export_records"), systemImage: "square.and.arrow.up")
-                            }
-                            Button {
-                                logger.warning("聊天记录导入暂未接入，thread=\(currentThreadID.uuidString)", module: .general)
-                            } label: {
-                                Label(L10n.text("chat.management.import_records"), systemImage: "square.and.arrow.down")
-                            }
-                            Button(role: .destructive) {
-                                showClearChatConfirmation = true
-                            } label: {
-                                Label(L10n.text("chat.management.clear_records"), systemImage: "eraser.line.dashed")
-                            }
-                            Button {
-                                logDebugInfo()
-                            } label: {
-                                Label(L10n.text("chat.management.print_debug_info"), systemImage: "doc.text.magnifyingglass")
-                            }
-                            
-                        }
-                        Divider()
-                        
-                        Menu(L10n.text("chat.keyboard.settings.menu"), systemImage: "keyboard") {
-                            Picker(L10n.text("chat.composer.style.title"), selection: $composerStyleRaw) {
-                                Text(L10n.text("chat.composer.style.signal")).tag(ChatComposerStyle.signal.rawValue)
-                                Text(L10n.text("chat.composer.style.hanlin")).tag(ChatComposerStyle.hanlin.rawValue)
-                            }
-                        }
-                        Divider()
-                        
-                        
-                        Button {
-                            presentSystemMessageSettings()
                         } label: {
-                            Label(L10n.text("chat.system_message.menu"), systemImage: "text.bubble")
+                            Image(systemName: "ellipsis")
                         }
-                        
-                    } label: {
-                        Label(L10n.text("chat.settings.menu"), systemImage: "slider.horizontal.3")
+                        .accessibilityLabel(L10n.text("chat.settings.menu"))
                     }
-#endif
                 }
             }
     }
     
+    @ViewBuilder
+    private var conversationActions: some View {
+        Button {
+            Task { await createThreadInsideCurrentChat() }
+        } label: {
+            Label(L10n.text("chat.thread.new", fallback: "新建对话"), systemImage: "plus.bubble")
+        }
+        .disabled(isCreatingThreadInDetail)
+        if !embeddedInCare {
+            Button {
+                detailViewModel.toolInteractionCoordinator.presentConversationList()
+            } label: {
+                Label(L10n.text("chat.conversation_list.open"), systemImage: "bubble.left.and.bubble.right")
+            }
+        }
+        MainNavigationLink {
+            KnowledgeLibraryView(dependencies: knowledgeDependencies, viewModel: knowledgeViewModel)
+        } label: {
+            Label(L10n.text("knowledge.library.title"), systemImage: "backpack.fill")
+        }
+#if DEBUG
+        Menu {
+            Menu(L10n.text("chat.settings.menu"), systemImage: "slider.horizontal.3") {
+                Button {
+                    presentParameterCard(.temperature)
+                } label: {
+                    Label(L10n.text("chat.settings.temperature.title"), systemImage: "thermometer.variable")
+                }
+                Button {
+                    presentParameterCard(.topP)
+                } label: {
+                    Label(L10n.text("chat.settings.top_p.title"), systemImage: "percent")
+                }
+                Button {
+                    presentParameterCard(.maxTokens)
+                } label: {
+                    Label(L10n.text("chat.settings.max_tokens.title"), systemImage: "textformat.size")
+                }
+                Button {
+                    presentParameterCard(.maxMessages)
+                } label: {
+                    Label(L10n.text("chat.settings.max_messages.title"), systemImage: "message.badge")
+                }
+                Button {
+                    presentParameterCard(.imageDeliveryMode)
+                } label: {
+                    Label(L10n.text("chat.settings.image_delivery.title"), systemImage: "photo.on.rectangle.angled")
+                }
+            }
+            Divider()
+
+            Menu(L10n.text("chat.management.records_menu"), systemImage: "bubble.left.and.bubble.right") {
+                Button {
+                    presentParameterCard(.imageDeliveryMode)
+                } label: {
+                    Label(L10n.text("chat.image_delivery.menu"), systemImage: "photo.on.rectangle.angled")
+                }
+                Button {
+                    presentParameterCard(.maxMessages)
+                } label: {
+                    Label(L10n.text("chat.management.context_window"), systemImage: "rectangle.compress.vertical")
+                }
+                Button {
+                    exportChatRecordsToDebugLog()
+                } label: {
+                    Label(L10n.text("chat.management.export_records"), systemImage: "square.and.arrow.up")
+                }
+                Button {
+                    logger.warning("聊天记录导入暂未接入，thread=\(currentThreadID.uuidString)", module: .general)
+                } label: {
+                    Label(L10n.text("chat.management.import_records"), systemImage: "square.and.arrow.down")
+                }
+                Button(role: .destructive) {
+                    showClearChatConfirmation = true
+                } label: {
+                    Label(L10n.text("chat.management.clear_records"), systemImage: "eraser.line.dashed")
+                }
+                Button {
+                    logDebugInfo()
+                } label: {
+                    Label(L10n.text("chat.management.print_debug_info"), systemImage: "doc.text.magnifyingglass")
+                }
+
+            }
+            Divider()
+
+            Menu(L10n.text("chat.keyboard.settings.menu"), systemImage: "keyboard") {
+                Picker(L10n.text("chat.composer.style.title"), selection: $composerStyleRaw) {
+                    Text(L10n.text("chat.composer.style.signal")).tag(ChatComposerStyle.signal.rawValue)
+                    Text(L10n.text("chat.composer.style.hanlin")).tag(ChatComposerStyle.hanlin.rawValue)
+                }
+            }
+            Divider()
+
+
+            Button {
+                presentSystemMessageSettings()
+            } label: {
+                Label(L10n.text("chat.system_message.menu"), systemImage: "text.bubble")
+            }
+
+        } label: {
+            Label(L10n.text("chat.settings.menu"), systemImage: "slider.horizontal.3")
+        }
+#endif
+    }
+
     private var initialLoadLayout: some View {
         navigationDecoratedLayout
             .task {
@@ -598,6 +626,18 @@ struct ChatView: View {
             }
             .task(id: reasoningRefreshId) {
                 await detailViewModel.refreshReasoningToolbarContext(for: currentThreadID)
+            }
+            .sheet(item: $memberRequest) { request in
+                ChatConsultationPicker(
+                    memberContextStore: homeViewModel.memberContextStoreForBinding,
+                    boundMemberID: nil,
+                    purpose: request.taskName.map { "在新对话中再次点选“\($0)”即可运行。" }
+                        ?? "请选择报告所属成员。进入新对话后，点“从档案选择”继续。",
+                    onSetMemberBinding: { memberID in
+                        guard request.id == currentThreadID else { return }
+                        startConsultation(for: memberID, report: request.taskName == nil)
+                    }
+                )
             }
             .sheet(item: toolInteractionPresentationBinding) { active in
                 toolInteractionSheetContent(active)
@@ -721,7 +761,7 @@ struct ChatView: View {
                 detailViewModel.appendAskReportRefs(refs, for: currentThreadID)
             },
             onAskReportSetMemberBinding: { memberID in
-                Task { await detailViewModel.updateThreadMemberBinding(memberID, for: currentThreadID) }
+                startConsultation(for: memberID)
             },
             onAskReportMaxRefsReached: {
                 detailViewModel.notifyAskReportMaxRefsReached()
@@ -1067,6 +1107,20 @@ struct ChatView: View {
     
     // MARK: - CHAT-000030 详情页内部新建对话与 thread 切换
     
+    private func startConsultation(for memberID: Int?, report: Bool = false) {
+        guard !isCreatingThreadInDetail, memberID != stateStore.selectedThread?.memberID else { return }
+        let previous = currentThreadID
+        isCreatingThreadInDetail = true
+        Task { @MainActor in
+            defer { isCreatingThreadInDetail = false }
+            guard let id = await listViewModel.createThread(
+                memberID: memberID, title: L10n.text("chat.default_thread_title"), select: false
+            ), previous == currentThreadID, stateStore.selectedThreadID == previous else { return }
+            if report { stateStore.setConsultationMode(.report, for: id) }
+            switchDetailThread(from: previous, to: id)
+        }
+    }
+
     /// CHAT-000030：右上角新建对话入口。
     /// 不做任何 Navigation push/pop，创建成功后在当前详情容器内部切换到新 thread。
     @MainActor
@@ -1110,6 +1164,7 @@ struct ChatView: View {
         )
         // 先用旧 key 持久化当前卡片动作快照，再切 activeThreadID
         persistCardActionSnapshot()
+        speechHelper.stop()
         activeThreadID = newThreadID
         stateStore.setSelectedThreadID(newThreadID)
         logger.info(

@@ -20,3 +20,23 @@ struct ChatOrchestratorInferenceOptions: Equatable, Sendable {
         allowedToolNames: nil
     )
 }
+
+extension ChatOrchestratorInferenceOptions {
+    /// Apply after model/task policies, including retries. A nil thread member
+    /// must not be resolved through app-wide selection by any tool executor.
+    func scopedToConsultation(memberID: Int?) -> Self {
+        guard memberID == nil else { return self }
+        var restricted = self
+        restricted.useKnowledgeBag = false
+        let publicSources: Set<String> = [
+            SparkToolName.searchOnline.rawValue,
+            SparkToolName.searchArxivPapers.rawValue,
+            SparkToolName.readWebPage.rawValue,
+            SparkToolName.insertHealthCitationSources.rawValue
+        ]
+        let allowed = allowedToolNames?.intersection(publicSources) ?? publicSources
+        restricted.allowedToolNames = (useWebSearch && useTools) ? allowed : []
+        restricted.useTools = restricted.allowedToolNames?.isEmpty == false
+        return restricted
+    }
+}

@@ -22,6 +22,8 @@ final class FitnessHomeViewModel: ObservableObject {
     @Published private(set) var authorizationPromptDismissed = false
 
     private let dashboardUseCase: FitnessDashboardUseCase
+    private var displayedMemberID: Int?
+    private var requestID = UUID()
 
     init(dashboardUseCase: FitnessDashboardUseCase) {
         self.dashboardUseCase = dashboardUseCase
@@ -31,14 +33,24 @@ final class FitnessHomeViewModel: ObservableObject {
         authorizationPromptDismissed = true
     }
 
+    func state(for memberID: Int?) -> FitnessHomeLoadState {
+        displayedMemberID == memberID ? loadState : .loading
+    }
+
     func loadIfNeeded(memberID: Int?) async {
-        if case .content = loadState { return }
+        if case .content = state(for: memberID) { return }
         await reload(memberID: memberID)
     }
 
     func reload(memberID: Int?) async {
-        loadState = .loading
+        guard !Task.isCancelled else { return }
+        let current = UUID()
+        requestID = current
+        // 同一成员刷新期间保留已展示的数据。
+        if displayedMemberID != memberID { loadState = .loading }
+        displayedMemberID = memberID
         let dashboard = await dashboardUseCase.loadDashboard(memberID: memberID, date: .now)
+        guard !Task.isCancelled, requestID == current else { return }
         loadState = .content(dashboard)
     }
 }

@@ -56,9 +56,13 @@ final class ChatDeliveryController {
         clearing.removeAll()
     }
 
-    func sendGuideQuestion(_ question: ChatGuideQuestion, in threadID: UUID) {
-        guard stateStore.selectedThreadID == threadID,
-              launch(in: threadID, guide: question) != nil else { return }
+    /// Suggestions follow the same explicit send path as typed text.
+    func insertGuideQuestion(_ question: ChatGuideQuestion, in threadID: UUID) {
+        guard stateStore.selectedThreadID == threadID, stateStore.runs[threadID] == nil else { return }
+        let previous = stateStore.draft(for: threadID)
+        let prompt = question.prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !prompt.isEmpty, !previous.hasSuffix(prompt) else { return }
+        stateStore.setDraft(previous.isEmpty ? prompt : previous + "\n" + prompt, for: threadID)
         if let id = question.serverQuestionId, let reporter = guideQuestionClickReporter {
             Task { await reporter.reportClick(serverQuestionId: id) }
         }
@@ -80,12 +84,12 @@ final class ChatDeliveryController {
     /// Capture the composer and the destination before the first suspension.
     @discardableResult
     private func launch(
-        in thread: UUID, smallTask: SmallTask? = nil, guide: ChatGuideQuestion? = nil,
+        in thread: UUID, smallTask: SmallTask? = nil,
         originals: Bool = false, regenerate: Bool = false, retryBefore: ChatMessage? = nil
     ) -> ChatGeneration? {
         guard !clearing.contains(thread), stateStore.runs[thread] == nil else { return nil }
         let draft = stateStore.composerDraft(for: thread)
-        let consume = guide == nil && !regenerate
+        let consume = !regenerate
         let refs = consume ? draft.pendingHealthResourceRefs : []
         let member = stateStore.threadItems.first { $0.id == thread }?.thread.memberID
         if consume {
@@ -98,13 +102,14 @@ final class ChatDeliveryController {
                 return nil
             }
         }
-        let run = ChatGeneration(thread, guideID: guide?.id)
+        let run = ChatGeneration(thread)
         if let retryBefore, !retryBefore.blocks.isEmpty,
            retryBefore.blocks.allSatisfy({ $0.kind == .error || $0.kind == .assistantStatusCard }) {
             run.replacingFailureID = retryBefore.clientMessageID
         }
         let prepared = consume ? stateStore.preparedAttachments(for: thread) : []
-        let question = guide?.prompt ?? draft.text
+        let mode = consume && smallTask == nil && refs.isEmpty ? draft.consultationMode : nil
+        let question = mode?.question(draft.trimmedText) ?? draft.text
         let flags = draft.runtimeFlags
         let cache = cachedMemberCompleteData
         let interaction = toolInteractionCoordinator

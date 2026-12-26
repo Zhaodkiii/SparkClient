@@ -124,7 +124,7 @@ enum MemberMedicalModuleSectionBuilder {
                 return .completed
             }
             // 至少填了一项=填写中
-            if hasGender || hasBirthDate != nil || hasHeight || hasWeight {
+            if hasGender || hasBirthDate || hasHeight || hasWeight || hasSedentary {
                 return .incomplete
             }
             // 无任何内容=未开始

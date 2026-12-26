@@ -6,6 +6,7 @@ import Foundation
 /// 内部对单项数据源失败做兜底（失败项降级为 `noData`），不向 View 抛错。
 struct FitnessDashboardUseCase: Sendable {
     let healthKitStore: FitnessHealthKitStore
+    let medicalQueryAPI: SparkMedicalQueryAPI
     let nutritionGoalUseCase: NutritionGoalUseCase
     let nutritionDashboardUseCase: NutritionDashboardUseCase
     let accessGate: HealthDataAccessGate
@@ -15,12 +16,14 @@ struct FitnessDashboardUseCase: Sendable {
 
     init(
         healthKitStore: FitnessHealthKitStore,
+        medicalQueryAPI: SparkMedicalQueryAPI,
         nutritionGoalUseCase: NutritionGoalUseCase,
         nutritionDashboardUseCase: NutritionDashboardUseCase,
         accessGate: HealthDataAccessGate = .shared,
         logger: Logger
     ) {
         self.healthKitStore = healthKitStore
+        self.medicalQueryAPI = medicalQueryAPI
         self.nutritionGoalUseCase = nutritionGoalUseCase
         self.nutritionDashboardUseCase = nutritionDashboardUseCase
         self.accessGate = accessGate
@@ -30,9 +33,9 @@ struct FitnessDashboardUseCase: Sendable {
     func loadDashboard(memberID: Int?, date: Date) async -> FitnessDashboard {
         logger.info("运动健康看板加载开始 memberID=\(memberID ?? -1)", module: logModule)
 
+        async let body = loadBodyMetrics(memberID: memberID)
+        async let nutrition = loadNutritionMetric(memberID: memberID, date: date)
         let isBound = await isAppleHealthBound(memberID: memberID)
-        let bodyMetrics = await loadBodyMetrics(memberID: memberID)
-        let nutritionMetric = await loadNutritionMetric(memberID: memberID, date: date)
 
         let healthMetrics: [FitnessMetricValue]
         if isBound {
@@ -41,6 +44,7 @@ struct FitnessDashboardUseCase: Sendable {
             healthMetrics = FitnessMetricValue.healthPlaceholders
         }
 
+        let (bodyMetrics, nutritionMetric) = await (body, nutrition)
         var metrics: [FitnessMetricValue] = [nutritionMetric]
         metrics.append(contentsOf: healthMetrics)
         metrics.append(contentsOf: FitnessMetricValue.reservedPlaceholders)
@@ -68,29 +72,23 @@ struct FitnessDashboardUseCase: Sendable {
 
     private func loadBodyMetrics(memberID: Int?) async -> FitnessBodyMetrics {
         guard let memberID else { return FitnessBodyMetrics() }
-        do {
-            let state = try await nutritionGoalUseCase.loadGoalState(memberID: memberID)
-            guard let goal = state.goal else { return FitnessBodyMetrics() }
+        async let profiles = try? medicalQueryAPI.listMemberMedicalProfiles(memberID: memberID)
+        async let goalState = try? nutritionGoalUseCase.loadGoalState(memberID: memberID)
+        let (records, state) = await (profiles, goalState)
+        let profile = records?.first { $0.member == memberID }
+        let goal = state?.memberId == memberID && state?.goal?.memberId == memberID ? state?.goal : nil
 
-            let heightCm = goal.heightCm
-            let weightKg = goal.currentWeightKg
-            var bmi: Double?
-            if let weightKg, let heightCm, heightCm > 0 {
-                let heightM = heightCm / 100
-                let value = weightKg / (heightM * heightM)
-                bmi = (value * 10).rounded() / 10
-            }
-
-            return FitnessBodyMetrics(
-                weightKg: weightKg,
-                heightCm: heightCm,
-                bmi: bmi,
-                bodyFatPercent: nil
-            )
-        } catch {
-            logger.warning("运动健康读取身材数据失败 memberID=\(memberID) error=\(error.localizedDescription)", module: logModule)
-            return FitnessBodyMetrics()
+        // 同一成员的档案测量值优先，缺项才使用营养档案中的当前值。
+        let heightCm = ArchiveMetric.height.read(profile)
+            ?? goal?.heightCm.flatMap { ArchiveMetric.height.range.contains($0) ? $0 : nil }
+        let weightKg = ArchiveMetric.weight.read(profile)
+            ?? goal?.currentWeightKg.flatMap { ArchiveMetric.weight.range.contains($0) ? $0 : nil }
+        var bmi: Double?
+        if let weightKg, let heightCm {
+            let heightM = heightCm / 100
+            bmi = (weightKg / (heightM * heightM) * 10).rounded() / 10
         }
+        return FitnessBodyMetrics(weightKg: weightKg, heightCm: heightCm, bmi: bmi)
     }
 
     // MARK: - 饮食热量

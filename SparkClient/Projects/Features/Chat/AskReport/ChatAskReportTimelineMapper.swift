@@ -30,7 +30,8 @@ enum ChatAskReportTimelineMapper {
         for item in data.todayMedicationRecords ?? [] {
             leaves.append(makeMedicationRecord(item, memberID: memberID, plans: data.medicationPlans ?? []))
         }
-        if let summary = data.medicationSummary {
+        if let summary = data.medicationSummary,
+           summary.todayTotal > 0 || summary.todayTaken > 0 || summary.todaySkipped > 0 {
             leaves.append(makeMedicationSummary(summary, memberID: memberID))
         }
         for item in data.symptoms ?? [] {

@@ -396,7 +396,7 @@
 "home.medical.medication_execution.section.record" = "记录";
 "home.medical.medication_execution.section.recorded" = "已记录";
 "home.medical.medication_execution.as_needed" = "按需用药";
-"home.medical.medication_execution.all_done" = "已记录今天的所有定时用药";
+"home.medical.medication_execution.all_done" = "当天的定时用药已全部记录";
 "home.medical.medication_execution.log_title_at_time" = "记录于 %@";
 "home.medical.medication_execution.log_title_all_drugs" = "全部药品";
 "home.medical.medication_execution.log_title_medicine_box" = "药箱药品";
@@ -2470,7 +2470,7 @@
 "medical.upload.action.return_to_picker" = "返回选择";
 "medical.upload.action.restart" = "从头重来";
 "medical.upload.action.continue_recognition" = "继续识别";
-"medical.upload.extract.retry.hint" = "上次识别结果格式不符合要求，继续识别时将携带失败原因让 AI 修正。";
+"medical.upload.extract.retry.hint" = "未能提取完整的报告信息。请检查报告类型，或重新选择清晰、完整的报告图片或 PDF。";
 "medical.upload.extract.retry.summary" = "重新抽取 · 已携带上次失败原因";
 "medical.upload.extract.retry.debug_field" = "失败字段：%@";
 "medical.upload.extract.retry.debug_expected" = "期望类型：%@";
@@ -2858,7 +2858,7 @@
 "medical.upload.result.health_exam.category.other" = "其他";
 
 "medical.upload.result.health_exam.basic_info.title" = "体检报告基本信息";
-"medical.upload.result.health_exam.basic_info.subtitle" = "支持本地维护头部信息";
+"medical.upload.result.health_exam.basic_info.subtitle" = "请对照原件核对日期、指标和单位，识别结果可能有遗漏。";
 "medical.upload.result.health_exam.basic_info.nav" = "编辑体检基本信息";
 "medical.upload.result.health_exam.basic_info.edit_title" = "体检报告基本信息";
 "medical.upload.result.health_exam.basic_info.institution" = "体检机构";
@@ -2870,13 +2870,13 @@
 "medical.upload.result.health_exam.overview.title" = "异常概览";
 "medical.upload.result.health_exam.overview.subtitle" = "高 / 中 / 低风险分层";
 
-"medical.upload.result.health_exam.summary.title" = "Summary Row";
+"medical.upload.result.health_exam.summary.title" = "指标概览";
 "medical.upload.result.health_exam.summary.subtitle" = "按总数/正常/异常筛选指标";
-"medical.upload.result.health_exam.summary.total" = "总";
+"medical.upload.result.health_exam.summary.total" = "全部";
 "medical.upload.result.health_exam.summary.abnormal" = "异常";
 
-"medical.upload.result.health_exam.groups.title" = "Category Groups";
-"medical.upload.result.health_exam.groups.subtitle" = "分组折叠查看风险指标项";
+"medical.upload.result.health_exam.groups.title" = "分组查看";
+"medical.upload.result.health_exam.groups.subtitle" = "展开分组即可查看和编辑指标";
 
 "medical.upload.result.health_exam.risk.high" = "高风险";
 "medical.upload.result.health_exam.risk.mid" = "中风险";
@@ -4206,3 +4206,188 @@
 "task.preview.unavailable" = "此任务卡已更新，请返回对话查看。";
 
 "task.detail.load_failed" = "暂时无法读取任务，请检查网络或成员访问权限。";
+
+/* Home archive */
+"home.archive.weight" = "体重";
+"home.archive.height" = "身高";
+"home.archive.sleep" = "平均睡眠";
+"home.archive.hours" = "小时";
+"home.archive.metrics.hint" = "只更新本次填写的指标。留空将保留现有值。";
+"home.archive.metrics.edit" = "记录身体指标";
+"home.archive.cancel" = "取消";
+"home.archive.save" = "保存";
+"home.archive.none" = "未记录";
+"home.archive.metrics.range" = "请输入 %@ 至 %@ 之间的数，最多两位小数。";
+"home.archive.metrics.failure" = "未能保存。请确认网络及成员编辑权限后重试。";
+"home.archive.tab.data" = "健康数据";
+"home.archive.tab.documents" = "就医资料";
+"home.archive.tab.history" = "健康信息";
+"home.archive.add.title" = "添加家庭档案";
+"home.archive.add.create" = "新建档案或扫码绑定";
+"home.archive.add.invites" = "查看家人发来的邀请";
+"home.archive.add.hint" = "新建后由你管理。绑定已有档案时，可查看和编辑的内容以家人授权为准。";
+"home.archive.add.accessibility" = "添加成员或查看邀请";
+"home.archive.member" = "成员详情";
+"home.archive.settings" = "健康档案设置";
+"home.archive.share" = "邀请家人共同管理";
+"home.archive.show" = "显示首页数据";
+"home.archive.hide" = "隐藏首页数据";
+"home.archive.menu" = "档案管理";
+"home.archive.title" = "%@的健康档案";
+"home.archive.edit" = "完善健康信息";
+"home.archive.view" = "查看成员资料";
+"home.archive.upload" = "上传报告";
+"home.archive.hidden" = "首页数据已隐藏，点击显示";
+"home.archive.measurements" = "身体指标";
+"home.archive.updated" = "档案更新于 %@";
+"home.archive.tasks" = "健康任务";
+"home.archive.pending" = "查看待办";
+"home.archive.blank" = "未填写";
+"home.archive.allergies" = "过敏史";
+"home.archive.conditions" = "慢性病史";
+"home.archive.manage" = "管理病史与生活习惯";
+"home.archive.interpret" = "解读报告";
+"home.archive.plan" = "制定体检计划";
+"home.archive.empty.title" = "创建第一份健康档案";
+"home.archive.empty.hint" = "为自己或家人记录身体指标，整理就医资料。";
+"home.archive.empty.add" = "添加成员";
+"home.archive.error" = "档案暂时无法加载";
+"home.archive.retry" = "重新加载";
+"home.archive.cases" = "病历";
+"home.archive.exams" = "体检报告";
+"home.archive.lab" = "检查检验";
+"home.archive.medication" = "今日用药";
+"home.archive.prescriptions" = "用药计划";
+"home.archive.medicine" = "家庭药箱";
+"home.archive.medicine.view" = "查看药品";
+"home.archive.doses" = "%d 次";
+"home.archive.active" = "%d 项生效中";
+"home.archive.total" = "%d 份";
+"home.archive.doctor" = "查看档案助手 3D 模型";
+
+/* Care services */
+"tab.archive" = "档案";
+"tab.consult" = "咨询";
+"tab.services" = "服务";
+"care.choose" = "前往档案选择成员";
+"care.medical" = "就医服务";
+"care.reports" = "报告解读";
+"care.reports.hint" = "上传并咨询 AI";
+"care.checkup" = "体检方案";
+"care.checkup.hint" = "与 AI 一起规划";
+"care.hospital" = "找医院";
+"care.hospital.query" = "医院";
+"care.hospital.hint" = "在地图中查看";
+"care.chat" = "健康咨询";
+"care.chat.hint" = "查看会话";
+"care.meds" = "用药管理";
+"care.meds.today" = "今日用药";
+"care.meds.today.hint" = "查看服药日程";
+"care.meds.plan" = "用药计划";
+"care.meds.plan.hint" = "管理药品和提醒";
+"care.meds.cabinet" = "家庭药箱";
+"care.meds.cabinet.hint" = "库存和有效期";
+"care.follow" = "复查计划";
+"care.follow.hint" = "单次或定期";
+"care.daily" = "日常健康";
+"care.nutrition" = "饮食营养";
+"care.nutrition.hint" = "记录每日饮食";
+"care.activity" = "运动健康";
+"care.activity.hint" = "查看活动数据";
+"care.schedule" = "%@ · 复查日程";
+"care.sync" = "暂时无法同步";
+"care.next" = "安排下一次复查";
+"care.sync.hint" = "进入计划列表重试";
+"care.next.hint" = "添加日期和提醒";
+"care.filter" = "计划状态";
+"care.active" = "进行中";
+"care.ended" = "已结束";
+"care.retry" = "计划加载失败，点击重试";
+"care.ended.empty" = "还没有已结束的计划";
+"care.active.empty" = "暂无复查安排";
+"care.ended.hint" = "停用或过期的计划会显示在这里。";
+"care.active.hint" = "按照医嘱添加日期，记录下次要做的检查。";
+"care.expired" = "已过期";
+"care.stopped" = "已停用";
+"care.start" = "开始于 %@";
+"care.reminder.today" = "设置本机提醒 · 当天 09:00";
+"care.reminder.early" = "设置本机提醒 · 提前 %d 天 09:00";
+"care.reminder.early.one" = "设置本机提醒 · 提前 1 天 09:00";
+"care.stop.plan" = "停用计划";
+"care.add" = "添加复查计划";
+"care.stop.confirm" = "停用后本机将不再提醒";
+"care.stop" = "停用";
+"care.stop.success" = "计划已停用";
+"care.stop.error" = "停用失败，请检查网络及编辑权限后重试。";
+"care.member" = "为 %@ 添加";
+"care.title" = "复查项目（必填）";
+"care.department" = "科室（选填）";
+"care.type" = "类型";
+"care.single" = "单次复查";
+"care.recurring" = "定期复查";
+"care.unit" = "周期单位";
+"care.once" = "单次";
+"care.day" = "天";
+"care.week" = "周";
+"care.month" = "月";
+"care.every.day" = "每 %d 天";
+"care.every.week" = "每 %d 周";
+"care.every.month" = "每 %d 月";
+"care.every.day.one" = "每 1 天";
+"care.every.week.one" = "每 1 周";
+"care.every.month.one" = "每 1 月";
+"care.after.days" = "%d 天后";
+"care.after.months" = "%d 个月后";
+"care.after.month" = "1 个月后";
+"care.first" = "首次日期";
+"care.date" = "复查日期";
+"care.monthly.hint" = "遇到短月取月末，之后恢复原日期。";
+"care.notify" = "在本机提醒";
+"care.notify.today" = "当天 09:00";
+"care.notify.early" = "提前 %d 天 09:00";
+"care.notify.early.one" = "提前 1 天 09:00";
+"care.note" = "注意事项（50 字以内）";
+"care.notify.hint" = "计划保存到当前成员。本机最多安排接下来四次提醒，可在计划中重新设置。";
+"care.limits" = "项目最多 128 字，科室最多 64 字，备注最多 50 字。";
+"care.failure" = "保存失败，请检查网络及成员权限，然后重试。";
+"care.new" = "新增复查";
+"care.cancel" = "取消";
+"care.saving" = "保存中";
+"care.save" = "保存";
+"care.notify.off" = "计划已保存，未开启本机提醒。";
+"care.notify.past" = "提醒时间已过，计划仍可在列表查看。";
+"care.notify.denied" = "通知权限未开启，计划仍可在列表查看。";
+"care.notify.title" = "健康日程";
+"care.notify.body" = "打开晓乐查看即将到来的安排。";
+"care.notify.enabled" = "已在本机安排 %d 次提醒，最后一次为 %@。";
+"care.notify.error" = "本机提醒设置失败，请在计划中重试。";
+
+"home.avatar.automatic" = "跟随档案";
+
+"home.avatar.Doctor" = "医生";
+
+"home.avatar.Woman" = "女士";
+
+"home.avatar.Man" = "男士";
+
+"home.avatar.Girl" = "女孩";
+
+"home.avatar.Boy" = "男孩";
+
+"home.avatar.Grandma" = "奶奶";
+
+"home.avatar.Grandpa" = "爷爷";
+
+"home.avatar.choose" = "更换形象";
+"home.archive.tab.activity" = "运动睡眠";
+"home.archive.tip" = "完善档案，让晓乐更了解你的健康状况。";
+"home.archive.readonly" = "查看已共享的健康资料，了解近期变化。";
+"home.archive.edit.hint" = "记录病史与生活习惯";
+"home.archive.view.hint" = "基础资料与健康状况";
+"home.archive.upload.hint" = "体检报告、病历等";
+"home.archive.open" = "去查看";
+"home.archive.upload.button" = "去上传";
+
+"care.meds.unscheduled" = "当天没有定时用药计划";
+
+"medical.upload.review_title" = "报告识别";

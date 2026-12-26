@@ -39,6 +39,19 @@ struct SparkMedicalQueryAPI: @unchecked Sendable {
         try await resources.list([SparkMedicalSyncAPI.RemoteMember].self, kind: .members)
     }
 
+    /// 仅更新本次编辑的指标，避免覆盖其他设备写入的病史或未显示字段。
+    func updateMemberMetrics(
+        memberID: Int, values: [String: Double]
+    ) async throws -> SparkMedicalSyncAPI.RemoteMemberMedicalProfile {
+        try await write(
+            method: .patch,
+            path: "/api/v1/medical/members/\(memberID)/metrics/",
+            body: values,
+            responseType: SparkMedicalSyncAPI.RemoteMemberMedicalProfile.self,
+            serialKey: "medical.query.member_metrics.\(memberID)"
+        )
+    }
+
     /// 查询成员医疗维护档案。
     func listMemberMedicalProfiles(memberID: Int) async throws -> [SparkMedicalSyncAPI.RemoteMemberMedicalProfile] {
         try await resources.list(

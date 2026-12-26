@@ -109,7 +109,7 @@ struct HealthExamReportsListPage: View {
         // 👇 添加这两行，强制导航栏背景可见并且不透明
         .toolbarBackground(.visible, for: .navigationBar)
         .toolbarBackground(Color(uiColor: .systemGroupedBackground), for: .navigationBar) // 你也可以换成 .white 等你想要的颜色
-        .searchable(text: $viewModel.searchText, prompt: L10n.text("home.medical.family_cabinet.search_prompt"))
+        .searchable(text: $viewModel.searchText, prompt: L10n.text("home.medical.list.health_exam.search.placeholder"))
         .toolbar {
             if archiveMode == .active {
                 ToolbarItem(placement: .navigationBarTrailing) {

@@ -33,7 +33,7 @@ private struct GalleryScreen: View {
             ScrollView {
                 if let row = current {
                     ChatConversationMessageRow(
-                        threadID: id, baseMessage: row, live: .idle, isLast: true, isLastReply: true,
+                        rowWidth: UIScreen.main.bounds.width, threadID: id, baseMessage: row, live: .idle, isLast: true, isLastReply: true,
                         stateStore: app.chatStateStore, detailViewModel: app.chatDetailViewModel,
                         aiSettingsViewModel: app.makeAISettingsViewModel(ownerAccountID: 1),
                         knowledgeDependencies: .preview, knowledgeViewModel: app.knowledgeViewModel,
@@ -65,6 +65,10 @@ private struct GalleryScreen: View {
             let reply = layout(calls + [card], separate: separate)
             precondition(reply.trace.count == 4 && reply.body.map(\.id) == [card.id])
         }
+        let search = fixtures.first { $0.kind == .searchSummary }!
+        let sources = ChatMessageBlock(kind: .searchSummary, parentToolCallID: "call-3", searchSummary: search.searchSummary)
+        let summary = layout(calls + [sources], separate: false)
+        precondition(summary.body.map(\.id) == [sources.id])
         let task = fixtures.first { $0.kind == .smallTaskCard }!
         let payload = task.smallTaskCard!
         let text = ChatMessageBlock(kind: .text, text: "小任务：\(payload.name)\n\(payload.brief)")

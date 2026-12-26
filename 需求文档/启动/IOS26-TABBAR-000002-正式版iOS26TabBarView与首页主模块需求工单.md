@@ -1,5 +1,7 @@
 # IOS26-TABBAR-000002：正式版 iOS26TabBarView 与首页主模块需求工单
 
+> 历史方案　2026 年 12 月起主入口使用顶部文字标签。设置位于档案和服务右上角，咨询右上角提供会话菜单。现行规格见[视觉与交互](../家庭健康工作台/04-视觉与交互.md)。
+
 > 创建日期：2026-08-06  
 > 关联模块：AppCoordinatorView、MainTabCoordinatorView、HomeView、DeepTutorChat、医疗列表、家庭药箱、家庭档案  
 > 关联代码：`SparkClient/Projects/App/Sources/App/AppCoordinatorView.swift`、`SparkClient/Projects/App/Sources/App/MainTabCoordinatorView.swift`、`SparkClient/Projects/App/Sources/App/AppRouteStore.swift`、`SparkClient/Projects/Features/Home/Presentation/HomeView.swift`、`SparkClient/Projects/Features/DeepTutorChat/Application/DeepTutorChatViewModel.swift`  

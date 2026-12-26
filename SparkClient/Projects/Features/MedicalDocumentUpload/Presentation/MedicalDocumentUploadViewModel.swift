@@ -1060,35 +1060,12 @@ final class MedicalDocumentUploadViewModel: ObservableObject {
     private func localizedRecognitionErrorMessage(
         for error: Error,
         failedStep: MedicalDocumentUploadFlowStep.Kind
-    ) -> String {
-        var message = error.localizedDescription
-        guard failedStep == .extract, lastExtractionRetryFeedback != nil else {
-            return message
-        }
-        if maxAutoRetryAttempts > 0, autoRetryAttempt >= maxAutoRetryAttempts {
-            message += "\n" + L10n.text("medical.upload.extract.auto_retry.exhausted")
-        } else {
-            message += "\n" + L10n.text("medical.upload.extract.retry.hint")
-        }
-        return message
+    ) -> String? {
+        // The failed step already presents recovery actions inline.
+        if failedStep == .extract, lastExtractionRetryFeedback != nil { return nil }
+        if error is ExtractionError { return L10n.text("medical.upload.extract.retry.hint") }
+        return error.localizedDescription
     }
-
-#if DEBUG
-    var extractionRetryDebugLines: [String] {
-        guard let feedback = lastExtractionRetryFeedback else { return [] }
-        var lines: [String] = []
-        if let fieldPath = feedback.fieldPath {
-            lines.append(L10n.format("medical.upload.extract.retry.debug_field", fieldPath))
-        }
-        if let expectedType = feedback.expectedType {
-            lines.append(L10n.format("medical.upload.extract.retry.debug_expected", expectedType))
-        }
-        if let actualType = feedback.actualType {
-            lines.append(L10n.format("medical.upload.extract.retry.debug_actual", actualType))
-        }
-        return lines
-    }
-#endif
 
     private func shouldRun(_ step: MedicalDocumentUploadFlowStep.Kind, from startStep: MedicalDocumentUploadFlowStep.Kind) -> Bool {
         step.pipelineOrder >= startStep.pipelineOrder

@@ -276,17 +276,34 @@ struct ChatMessageLayout {
 
     init(blocks: [ChatMessageBlock], role: ChatMessageRole, bodyFocused: Bool, separateResults: Bool) {
         let task = role == .user ? blocks.compactMap(\.smallTaskCard).first : nil
-        let visible = blocks.filter { block in
-            guard block.kind == .text else { return true }
-            guard let text = block.text, !text.isEmpty else { return false }
+        // A search may emit cumulative snapshots. Keep later supersets without mutating history.
+        var superseded = Set<Int>()
+        if role == .assistant && blocks.contains(where: { $0.kind == .searchSummary }) {
+            var later: [String: Set<String>] = [:]
+            for index in blocks.indices.reversed() {
+                guard let summary = blocks[index].searchSummary, !summary.references.isEmpty else { continue }
+                let links = Set(summary.references.map(\.url))
+                guard !links.contains("") else { continue }
+                if let previous = later[summary.providerName], links.isSubset(of: previous) {
+                    superseded.insert(index)
+                } else {
+                    later[summary.providerName] = links
+                }
+            }
+        }
+        let visible = blocks.indices.compactMap { index -> ChatMessageBlock? in
+            guard !superseded.contains(index) else { return nil }
+            let block = blocks[index]
+            guard block.kind == .text else { return block }
+            guard let text = block.text, !text.isEmpty else { return nil }
             // Earlier versions stored the task label and brief twice.
             if let task {
                 let prefix = "小任务：" + task.name
                 if text == prefix || text == prefix + "\n" + task.brief.trimmingCharacters(in: .whitespacesAndNewlines) {
-                    return false
+                    return nil
                 }
             }
-            return true
+            return block
         }
         let nodes = ChatMessageTimelineProjector.project(blocks: visible, messageRole: role)
         guard bodyFocused, role != .user else { body = nodes; return }
@@ -320,7 +337,7 @@ struct ChatMessageLayout {
         switch kind {
         case .taskCards, .pendingMemberToolCards, .toolQuestionCards, .toolMemberSelectionCards,
              .healthResourceCandidateCards, .toolConsentCards, .locationPermissionCards, .weatherConfigCard,
-             .structuredHealthCards, .nutritionCards, .medicalRiskNotice, .medicalDisclaimerCard, .captureCard:
+             .structuredHealthCards, .nutritionCards, .searchSummary, .medicalRiskNotice, .medicalDisclaimerCard, .captureCard:
             return true
         default:
             return false
@@ -689,12 +706,19 @@ private struct ChatToolTracePresentationModel {
     let failed: Bool
     let elapsedSeconds: Double?
     let toolCallCount: Int
+    let currentAction: String?
 
     init(message: ChatMessage, blocks: [ChatMessageBlock]) {
         isStreaming = message.deliveryState == .sending
         failed = message.deliveryState == .failed || blocks.contains { $0.status == .failed }
         toolCallCount = blocks.lazy.filter { $0.kind == .tool }.count
         elapsedSeconds = Self.estimatedDuration(from: blocks)
+        let active = blocks.last(where: { $0.kind == .tool && ($0.status == .streaming || $0.status == .pending) })
+        let last = active ?? blocks.last(where: { $0.kind == .tool && $0.status == .ready })
+        currentAction = last?.toolName.flatMap { raw in
+            guard SparkToolName(rawValue: raw) != nil else { return nil }
+            return SparkToolName.displayName(for: raw)
+        }
         if isStreaming {
             let running = blocks.contains { $0.kind == .tool && ($0.status == .streaming || $0.status == .pending) }
             let hasAnswer = message.blocks.contains { $0.kind == .text && $0.text?.isEmpty == false }
@@ -734,6 +758,7 @@ private struct ChatToolTraceDisclosureView<Content: View>: View {
     let displayMode: ChatToolTraceDisplayMode
     let collapseToolsWhileStreaming: Bool
     let content: () -> Content
+    @Environment(\.pauseChatFollowing) private var pauseChatFollowing
     @State private var userPinnedExpansion: Bool?
     @State private var automaticExpansion: Bool
 
@@ -789,6 +814,19 @@ private struct ChatToolTraceDisclosureView<Content: View>: View {
 
             if effectiveExpanded {
                 VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        if let durationText = payload.durationText {
+                            Text("\(durationText)")
+                                .font(.system(size: 12, weight: .medium))
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary.opacity(0.6))
+                        }
+                        if payload.toolCallCount > 0 {
+                            Text(L10n.format("chat.progress.count", payload.toolCallCount))
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(.secondary.opacity(0.6))
+                        }
+                    }
                     content()
                 }
                 .padding(.leading, 12)
@@ -814,6 +852,7 @@ private struct ChatToolTraceDisclosureView<Content: View>: View {
 
     private var header: some View {
         Button {
+            pauseChatFollowing()
             withAnimation(.easeOut(duration: 0.25)) {
                 userPinnedExpansion = !effectiveExpanded
             }
@@ -827,17 +866,8 @@ private struct ChatToolTraceDisclosureView<Content: View>: View {
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.secondary)
 
-                if let durationText = payload.durationText {
-                    Text("· \(durationText)")
-                        .font(.system(size: 12, weight: .medium))
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary.opacity(0.6))
-                }
-
-                if payload.toolCallCount > 0 {
-                    Text("· " + L10n.format("chat.progress.count", payload.toolCallCount))
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.secondary.opacity(0.6))
+                if let name = payload.currentAction {
+                    Text(name).font(.footnote).lineLimit(1).foregroundStyle(Color.accentColor)
                 }
 
                 Spacer(minLength: 0)

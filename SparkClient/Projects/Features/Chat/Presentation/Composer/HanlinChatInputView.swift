@@ -5,12 +5,9 @@ import UIKit
 /// 专业版输入区（与 `ChatComposerView` 完全分离的实现，不共用 SwiftUI 视图层级）。
 struct HanlinChatInputView: View {
     let threadID: UUID
-    let modelReasoning: ChatModelReasoningContext
     @ObservedObject var stateStore: ChatStateStore
     @ObservedObject var memberContextStore: MemberContextStore
-    @ObservedObject var aiSettingsViewModel: AISettingsViewModel
     let boundMemberID: Int?
-    let modelRows: [AIScenarioRemoteModelRow]
     let medicalQueryAPI: SparkMedicalQueryAPI
     let initialCompleteData: SparkMedicalSyncAPI.RemoteMemberCompleteData?
     let memberCompleteDataFetcher: any MemberCompleteDataFetching
@@ -157,7 +154,8 @@ struct HanlinChatInputView: View {
                 HStack(alignment: .bottom) {
                     ZStack(alignment: .topLeading) {
                         if composerDraft.text.isEmpty {
-                            Text(L10n.text("chat.input.placeholder"))
+                            Text(composerDraft.consultationMode?.hint ?? L10n.text("chat.input.placeholder"))
+                                .allowsHitTesting(false)
                                 .foregroundStyle(.secondary)
                                 .padding(.top, 8)
                                 .padding(.leading, 4)
@@ -191,14 +189,9 @@ struct HanlinChatInputView: View {
                 HStack(spacing: 6) {
                     plusButton
 
-                    ChatComposerRuntimeTogglesRow(
-                        threadID: threadID,
-                        modelReasoning: modelReasoning,
-                        stateStore: stateStore,
+                    ChatConsultationSubject(
                         memberContextStore: memberContextStore,
-                        aiSettingsViewModel: aiSettingsViewModel,
                         boundMemberID: boundMemberID,
-                        modelRows: modelRows,
                         onSetMemberBinding: onSetMemberBinding
                     )
 

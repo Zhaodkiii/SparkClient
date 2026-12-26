@@ -35,6 +35,7 @@ struct ChatSwiftUIConversationView: View {
     /// 引导卡片滑块 → 健康首页 destination（CHAT-000025）；nil 时滑块降级为纯展示。
     var guideHomeDestinationBuilder: ChatGuideHomeDestinationBuilder? = nil
 
+    @State private var viewportWidth: CGFloat = 0
     @State private var forwardAnchor: UUID?
     @State private var pageAnchor: UUID?
     @State private var nearBottom = true
@@ -46,6 +47,7 @@ struct ChatSwiftUIConversationView: View {
     @State private var initializedThreadID: UUID?
 
     var body: some View {
+        let visibleMessages = self.visibleMessages
         let lastID = window.hasLater ? nil : visibleMessages.last?.clientMessageID
         let lastReplyID = window.hasLater ? nil : visibleMessages.last(where: { $0.role == .assistant })?.clientMessageID
         let frame = ChatSwiftUIConversationFrame(
@@ -68,6 +70,7 @@ struct ChatSwiftUIConversationView: View {
 
                     ForEach(visibleMessages, id: \.clientMessageID) { row in
                         ChatConversationMessageRow(
+                            rowWidth: viewportWidth,
                             threadID: threadID,
                             baseMessage: row,
                             live: stateStore.liveRow(for: row),
@@ -122,6 +125,12 @@ struct ChatSwiftUIConversationView: View {
                 }
             }
             .scrollIndicators(.hidden)
+            // One width measurement for all visible rows, including rotation
+            // and split-view changes, instead of per-row preference updates.
+            .onGeometryChange(for: CGFloat.self) { $0.size.width.rounded(.down) } action: {
+                viewportWidth = $0
+            }
+            .environment(\.pauseChatFollowing, { scrollPolicy.markUserInteraction() })
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { _ in
                 // Keyboard and composer changes resize the viewport even when row heights stay fixed.
                 guard !window.hasLater, !scrollPolicy.hasUserInteractedSinceOpen else { return }
@@ -135,18 +144,17 @@ struct ChatSwiftUIConversationView: View {
                     await detailViewModel.timeline.refresh(threadID)
                 }
             }
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 8)
-                    .onChanged { _ in scrollPolicy.markUserInteraction() }
-                    .onEnded { _ in
-                        if nearBottom && !window.hasLater { scrollPolicy.resumeFollowing() }
-                    }
-            )
             .observeChatBottom { close in
                 nearBottom = close
                 if close && !window.hasLater { scrollPolicy.resumeFollowing() }
             }
-            .onChatEdgeReached { direction in
+            .onChatEdgeReached(interaction: { dragging in
+                if dragging {
+                    scrollPolicy.markUserInteraction()
+                } else if nearBottom && !window.hasLater {
+                    scrollPolicy.resumeFollowing()
+                }
+            }) { direction in
                 guard scrollPolicy.hasUserInteractedSinceOpen, !window.loading else { return }
                 switch direction {
                 case .earlier where window.hasEarlier:
@@ -302,10 +310,12 @@ struct ChatSwiftUIConversationView: View {
 private extension View {
     /// Page only after a user gesture settles, never during an animated jump or layout pass.
     @ViewBuilder
-    func onChatEdgeReached(_ action: @escaping (ChatMessageWindow.Direction) -> Void) -> some View {
+    func onChatEdgeReached(interaction: @escaping (Bool) -> Void, _ action: @escaping (ChatMessageWindow.Direction) -> Void) -> some View {
         if #available(iOS 18, *) {
             onScrollPhaseChange { previous, next, context in
+                if next == .interacting { interaction(true) }
                 guard next == .idle, previous == .interacting || previous == .decelerating else { return }
+                defer { interaction(false) }
                 let geometry = context.geometry
                 guard geometry.contentSize.height > geometry.visibleRect.height else { return }
                 if geometry.visibleRect.minY <= 4 {
@@ -315,7 +325,11 @@ private extension View {
                 }
             }
         } else {
-            self
+            simultaneousGesture(DragGesture(minimumDistance: 24)
+                .onChanged { value in
+                    if abs(value.translation.height) > abs(value.translation.width) { interaction(true) }
+                }
+                .onEnded { _ in interaction(false) })
         }
     }
 
@@ -330,5 +344,17 @@ private extension View {
         } else {
             self
         }
+    }
+}
+
+
+private struct PauseChatFollowingKey: EnvironmentKey {
+    static let defaultValue: @MainActor () -> Void = {}
+}
+
+extension EnvironmentValues {
+    var pauseChatFollowing: @MainActor () -> Void {
+        get { self[PauseChatFollowingKey.self] }
+        set { self[PauseChatFollowingKey.self] = newValue }
     }
 }

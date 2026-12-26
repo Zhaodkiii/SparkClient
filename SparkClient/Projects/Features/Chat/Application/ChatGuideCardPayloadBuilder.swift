@@ -47,6 +47,11 @@ struct ChatGuideCardPayloadBuilder: Sendable {
         healthDataAuthorized: Bool = true,
         recentMedicalData: SparkMedicalSyncAPI.RemoteMemberCompleteData? = nil
     ) async -> ChatGuideCardPayload {
+        guard memberID != nil else {
+            let (questions, generation) = Self.initialQuestionState(memberID: nil, defaultMemberBindingEnabled: false)
+            return ChatGuideCardPayload(schemaVersion: 2, generatedAt: .now, memberId: nil,
+                metricSections: [], questions: questions, questionGeneration: generation)
+        }
         let calendar = Calendar.current
         let now = Date()
         let startOfToday = calendar.startOfDay(for: now)

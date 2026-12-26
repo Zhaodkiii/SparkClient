@@ -12,6 +12,11 @@ final class ChatSpeechHelper: NSObject, ObservableObject, AVSpeechSynthesizerDel
         synthesizer.delegate = self
     }
 
+    func stop() {
+        synthesizer.stopSpeaking(at: .immediate)
+        speakingMessageID = nil
+    }
+
     func toggle(text: String, id: UUID) {
         if speakingMessageID == id {
             synthesizer.stopSpeaking(at: .immediate)

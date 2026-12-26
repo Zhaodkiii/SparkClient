@@ -61,12 +61,12 @@ struct ChatConversationListPage: View {
     /// 隐藏普通列表页头部，点击卡片仅回传 threadID，不执行 NavigationDestination。
     var onThreadSelected: ((UUID) -> Void)? = nil
 
+    var isModuleActive = true
+
     /// 搜索框输入文本
     @State private var searchText = ""
     /// 请求宿主将自动进入的会话压入当前 Chat Tab 导航栈；手动入口继续使用本页 NavigationDestination
     let onPresentChat: (ChatPresentationRequest) -> Void
-    /// 手动入口待导航的会话 ID
-    @State private var pendingThreadNavigation: UUID?
     /// 页面是否已完成首次加载，防止重复执行 onAppear 逻辑
     @State private var hasLoaded = false
     /// 是否已处理启动自动导航逻辑，保证只执行一次
@@ -89,9 +89,60 @@ struct ChatConversationListPage: View {
     /// - Note: 避免滚动过程中多次触发键盘收起
     @State private var hasDismissedKeyboardInCurrentDrag = false
 
-    /// 根据搜索文本过滤后的会话列表项
+    private enum SubjectFilter: Hashable {
+        case all, unbound, member(Int)
+
+        func includes(_ memberID: Int?) -> Bool {
+            switch self {
+            case .all: return true
+            case .unbound: return memberID == nil
+            case .member(let id): return id == memberID
+            }
+        }
+    }
+
+    @State private var subject: SubjectFilter = .all
+
+    private var members: [Member] {
+        homeViewModel.memberContextStoreForBinding.context.members
+    }
+
+    private func subjectName(_ id: Int?) -> String {
+        guard let id else { return "不结合档案" }
+        return members.first(where: { $0.id == id })?.name ?? "家庭档案"
+    }
+
     private var itemsToDisplay: [ChatThreadListItem] {
-        listViewModel.search(text: searchText)
+        let items = listViewModel.search(text: searchText)
+        guard subject != .all else { return items }
+        return items.filter { subject.includes($0.thread.memberID) }
+    }
+
+    private var subjectFilters: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                filterButton("全部", value: .all)
+                ForEach(members) { member in
+                    filterButton(member.name, value: .member(member.id))
+                }
+                filterButton("不结合档案", value: .unbound)
+            }
+        }
+    }
+
+    private func filterButton(_ title: String, value: SubjectFilter) -> some View {
+        Button { subject = value } label: {
+            Text(title)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(subject == value ? Color.white : Color.primary)
+                .padding(.horizontal, 13)
+                .padding(.vertical, 7)
+                .background(subject == value ? Color.accentColor : Color.secondary.opacity(0.1), in: Capsule())
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(subject == value ? .isSelected : [])
     }
 
     private var isThreadSelectionMode: Bool {
@@ -101,11 +152,12 @@ struct ChatConversationListPage: View {
     var body: some View {
         listWithPresentationChrome
         // 首次加载任务：只执行一次
-        .task {
-            guard hasLoaded == false else { return }
-            hasLoaded = true
+        .task(id: isModuleActive) {
+            guard isModuleActive, !hasLoaded else { return }
             // 加载列表数据
             await listViewModel.loadForListIfNeeded()
+            guard !Task.isCancelled else { return }
+            hasLoaded = true
             // Sheet 选择模式只负责展示和回传，不触发列表页启动自动导航。
             guard isThreadSelectionMode == false else { return }
             await handleInitialAutoNavigationIfNeeded()
@@ -156,43 +208,34 @@ struct ChatConversationListPage: View {
                 onCancel: {}
             )
         }
-        // 手动进入会话继续使用对话 Tab 自身的 NavigationDestination。
-        .navigationDestination(isPresented: Binding(
-            get: { isThreadSelectionMode == false && pendingThreadNavigation != nil },
-            set: { isPresented in
-                if isPresented == false {
-                    pendingThreadNavigation = nil
-                }
-            }
-        )) {
-            if let threadID = pendingThreadNavigation {
-                ChatView(
-                    threadID: threadID,
-                    stateStore: stateStore,
-                    listViewModel: listViewModel,
-                    detailViewModel: detailViewModel,
-                    knowledgeDependencies: knowledgeDependencies,
-                    knowledgeViewModel: knowledgeViewModel,
-                    taskManager: taskManager,
-                    homeViewModel: homeViewModel,
-                    aiSettingsViewModel: aiSettingsViewModel,
-                    guideHomeDestinationBuilder: guideHomeDestinationBuilder
-                )
-                .hidesMainTabBarWhenPushed()
-            }
-        }
+
     }
 
     private var conversationList: some View {
-        List {
-            if itemsToDisplay.isEmpty {
+        let items = itemsToDisplay
+        return List {
+            if isThreadSelectionMode {
+                HStack {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("搜索对话", text: $searchText)
+                    if !searchText.isEmpty {
+                        Button("清除") { searchText = "" }.buttonStyle(.plain)
+                    }
+                }
+                .listRowSeparator(.hidden)
+            }
+            subjectFilters.listRowSeparator(.hidden)
+            if items.isEmpty, subject != .all || !searchText.isEmpty {
+                Text("没有匹配的对话").foregroundStyle(.secondary)
+                    .listRowSeparator(.hidden)
+            } else if items.isEmpty {
                 // 空状态视图
                 emptyState
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
             } else {
                 // 会话列表行
-                ForEach(itemsToDisplay) { item in
+                ForEach(items) { item in
                     threadRow(item)
                 }
             }
@@ -222,33 +265,19 @@ struct ChatConversationListPage: View {
                 .toolbar(.hidden, for: .navigationBar)
         } else {
             conversationList
-                .navigationTitle(L10n.text("chat.title"))
-                .navigationBarTitleDisplayMode(.inline)
                 .searchable(text: $searchText, prompt: L10n.text("chat.list.search.placeholder"))
-                .toolbar {
-                    // 左侧导航栏按钮：知识库入口
-                    ToolbarItem(placement: .navigationBarLeading) {
-                        MainNavigationLink {
-                            KnowledgeLibraryView(
-                                dependencies: knowledgeDependencies,
-                                viewModel: knowledgeViewModel
-                            )
-                        } label: {
-                            Image(systemName: "backpack.fill")
-                        }
-                        .accessibilityLabel(L10n.text("knowledge.library.title"))
-                    }
-                    // 右侧导航栏按钮：新建会话
-                    ToolbarItem(placement: .navigationBarTrailing) {
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    HStack {
+                        Text(L10n.text("chat.conversation_list.open", fallback: "对话列表"))
+                        Spacer()
                         Button {
-                            Task {
-                                await createThreadIfAvailable(source: .manualNewThread)
-                            }
+                            Task { await createThreadIfAvailable(source: .manualNewThread) }
                         } label: {
-                            Image(systemName: "plus.bubble")
+                            Label(L10n.text("chat.thread.new", fallback: "新建对话"), systemImage: "plus.bubble")
                         }
-                        .accessibilityLabel(L10n.text("chat.thread.new", fallback: "新建对话"))
                     }
+                    .font(.subheadline.weight(.medium))
+                    .frame(minHeight: 44).padding(.horizontal).background(.bar)
                 }
         }
     }
@@ -310,19 +339,8 @@ struct ChatConversationListPage: View {
                     threadRowLabel(item)
                 }
             } else {
-                MainNavigationLink {
-                    ChatView(
-                        threadID: item.id,
-                        stateStore: stateStore,
-                        listViewModel: listViewModel,
-                        detailViewModel: detailViewModel,
-                        knowledgeDependencies: knowledgeDependencies,
-                        knowledgeViewModel: knowledgeViewModel,
-                        taskManager: taskManager,
-                        homeViewModel: homeViewModel,
-                        aiSettingsViewModel: aiSettingsViewModel,
-                        guideHomeDestinationBuilder: guideHomeDestinationBuilder
-                    )
+                Button {
+                    Task { await navigateToThread(item.id, source: .manualThreadRow) }
                 } label: {
                     threadRowLabel(item)
                 }
@@ -403,6 +421,13 @@ struct ChatConversationListPage: View {
                     Text(item.thread.listDisplayTitle)
                         .font(.headline)
                         .lineLimit(1)
+                    Text(subjectName(item.thread.memberID))
+                        .font(.caption2.weight(.medium))
+                        .lineLimit(1)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .foregroundStyle(Color.accentColor)
+                        .background(Color.accentColor.opacity(0.08), in: Capsule())
                     // 置顶标记
                     if item.thread.isPinned {
                         Image(systemName: "pin.fill")
@@ -540,11 +565,8 @@ struct ChatConversationListPage: View {
     /// - Parameter threadID: 要导航到的会话 ID
     private func navigateToThread(_ threadID: UUID, source: ChatPresentationSource) async {
         listViewModel.selectThread(threadID)
-        if source.isAutomatic {
-            onPresentChat(ChatPresentationRequest(threadID: threadID, source: source))
-        } else {
-            pendingThreadNavigation = threadID
-        }
+        guard !Task.isCancelled else { return }
+        onPresentChat(ChatPresentationRequest(threadID: threadID, source: source))
     }
 
     /// 格式化消息时间显示

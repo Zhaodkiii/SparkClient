@@ -127,6 +127,7 @@ final class AccountSessionRuntime {
         routeCoordinator.resetRouteGraphForAccountRuntime(reason: "accountSwitch(\(accountID))")
         clearSessionScopedViewModels()
         if let previousAccountID, previousAccountID != accountID {
+            await RecheckAlerts.clearForSignOut()
             clearExternalMedicalImport()
         }
         mode = .account(accountID)
@@ -151,6 +152,7 @@ final class AccountSessionRuntime {
         chatStateStore.resetForSessionSwitch()
         chatListViewModel.resetForSessionSwitch()
         knowledgeViewModel.resetForSessionSwitch()
+        await RecheckAlerts.clearForSignOut()
         memberContextStore.resetInMemoryContext()
         routeCoordinator.resetRouteGraphForAccountRuntime(reason: "signOut")
         clearSessionScopedViewModels()

@@ -60,6 +60,10 @@ final class HomeViewModel: ObservableObject {
     private var isInitialLoadInFlight = false
     var onInitialMembersLoaded: (() async -> Void)?
     private var medicalLoadedAt: ContinuousClock.Instant?
+    // A → B → A 快速切换也不能让第一轮 A 的慢响应覆盖最新数据。
+    private var loadRevision: UInt64 = 0
+    private var memberLoadTask: Task<Void, Never>?
+    private var membersRevision: UInt64 = 0
 
     /// 仅供启动时的聊天引导复用刚加载的同一份档案。手动刷新仍通过 load 请求。
     func recentMedicalData(memberID: Int) -> SparkMedicalSyncAPI.RemoteMemberCompleteData? {
@@ -157,9 +161,16 @@ final class HomeViewModel: ObservableObject {
         // 未登录状态直接终止加载
         guard case .signedIn(let session) = sessionStore.state else { return }
 
+        loadRevision &+= 1
+        let revision = loadRevision
+        let requestedMember = selectedMemberID
         isLoading = true
-        // 无论成功失败，最终结束加载状态
-        defer { isLoading = false }
+        defer {
+            if revision == loadRevision {
+                isLoading = false
+                isLoadingMedical = false
+            }
+        }
 
         let startedAt = Date()
         logger.info(
@@ -179,18 +190,20 @@ final class HomeViewModel: ObservableObject {
                 refreshRemoteSnapshot: syncRemote
             )
         } catch {
-            // 医疗数据加载失败，清除加载标记并弹出错误提示
-            isLoadingMedical = false
-            errorMessage = nil
+            guard revision == loadRevision, requestedMember == selectedMemberID, !Task.isCancelled,
+                  case .signedIn(let current) = sessionStore.state, current.accountID == session.accountID else { return }
+            errorMessage = error.localizedDescription
             notificationClient.error(error.localizedDescription, title: L10n.text("common.error"), source: "home.dashboard")
             logger.warning("首页医疗摘要失败: \(error.localizedDescription)", module: logModule)
             return
         }
+        guard revision == loadRevision, requestedMember == selectedMemberID, !Task.isCancelled else { return }
         isLoadingMedical = false
 
         var medical = medicalResult.medical
         // 兼容逻辑：服务端完整快照接口不会返回家庭药箱列表，保留上一次内存缓存的药箱数据避免页面空白
         if var completeData = medical.completeData,
+           dashboard?.session.accountID == session.accountID,
            let previousComplete = dashboard?.medical.completeData,
            previousComplete.memberId == completeData.memberId,
            let familyBoxes = previousComplete.familyMedicineBoxes {
@@ -218,8 +231,13 @@ final class HomeViewModel: ObservableObject {
             self.onInitialMembersLoaded = nil
             await onInitialMembersLoaded()
         }
-        // 加载当前选中成员的健康模块配置
-        await loadCurrentMemberModuleSettings()
+        guard revision == loadRevision else { return }
+        if let settings = medical.completeData?.memberModuleSettings {
+            currentMemberModuleSettings = settings.filter { $0.member == selectedMemberID }
+                .sorted { $0.displayOrder < $1.displayOrder }
+        } else {
+            await loadCurrentMemberModuleSettings()
+        }
 
         // 统计首页加载总耗时并打印日志
         let cost = Date().timeIntervalSince(startedAt)
@@ -239,8 +257,14 @@ final class HomeViewModel: ObservableObject {
         guard case .signedIn(let session) = sessionStore.state else { return }
 
         let startedAt = Date()
+        membersRevision &+= 1
+        let revision = membersRevision
         let members = await loadMembersUseCase.execute()
+        guard revision == membersRevision, !Task.isCancelled,
+              case .signedIn(let current) = sessionStore.state, current.accountID == session.accountID else { return }
         let resolvedSelectedID = resolveSelectedMemberID(in: members)
+        let selectionChanged = resolvedSelectedID != selectedMemberID ||
+            dashboard?.session.accountID != session.accountID
 
         selectedMemberID = resolvedSelectedID
         memberContextStore.update(members: members, selectedMemberID: resolvedSelectedID)
@@ -250,8 +274,11 @@ final class HomeViewModel: ObservableObject {
                 session: session,
                 members: members,
                 selectedMemberID: resolvedSelectedID,
-                medical: dashboard.medical
+                medical: selectionChanged ? HomeMedicalOverview(cards: [], completeData: nil) : dashboard.medical
             )
+        }
+        if selectionChanged {
+            await load(syncRemote: true)
         }
 
         let cost = Date().timeIntervalSince(startedAt)
@@ -355,16 +382,62 @@ final class HomeViewModel: ObservableObject {
 
     // MARK: - Member selection
 
-    func selectMember(_ memberID: Int?) {
+    private func beginSelection(_ memberID: Int?) {
+        memberLoadTask?.cancel()
+        if selectedMemberID != memberID {
+            currentMemberModuleSettings = []
+            errorMessage = nil
+            medicalLoadedAt = nil
+            if let previous = dashboard {
+                dashboard = HomeDashboard(
+                    session: previous.session, members: previous.members, selectedMemberID: memberID,
+                    medical: HomeMedicalOverview(cards: [], completeData: nil)
+                )
+            }
+        }
         selectedMemberID = memberID
         memberContextStore.select(memberID: memberID)
-        Task { await load(syncRemote: false) }
+    }
+
+    func selectMember(_ memberID: Int?) {
+        beginSelection(memberID)
+        memberLoadTask = Task { [weak self] in
+            guard !Task.isCancelled else { return }
+            await self?.load(syncRemote: false)
+        }
     }
 
     func switchMemberAndLoad(_ memberID: Int) async {
-        selectedMemberID = memberID
-        memberContextStore.select(memberID: memberID)
+        beginSelection(memberID)
         await load(syncRemote: true)
+    }
+
+    /// Bind a save to the member and account visible at the time the editor opened.
+    func saveArchiveMetrics(_ values: [String: Double], memberID: Int, accountID: Int64) async throws {
+        guard case .signedIn(let session) = sessionStore.state, session.accountID == accountID,
+              selectedMemberID == memberID, dashboard?.session.accountID == accountID,
+              let member = dashboard?.members.first(where: { $0.id == memberID }),
+              member.effectiveBinding.canEdit, member.relationship != "demo",
+              dashboard?.medical.completeData?.memberId == memberID else { throw CancellationError() }
+        let profile = try await memberModuleSetupUseCase.medicalQueryAPI.updateMemberMetrics(
+            memberID: memberID, values: values
+        )
+        guard profile.member == memberID else { throw URLError(.cannotParseResponse) }
+        guard selectedMemberID == memberID,
+              case .signedIn(let current) = sessionStore.state, current.accountID == accountID,
+              dashboard?.session.accountID == accountID else { return }
+        updateMedicalCompleteData { data in
+            guard data.memberId == memberID else { return }
+            var updated = profile
+            // PATCH can omit the aggregate projections supplied by complete-data.
+            if let previous = data.memberMedicalProfile, previous.id == profile.id {
+                updated.guidanceSections = profile.guidanceSections ?? previous.guidanceSections
+                updated.riskAssessmentSummary = profile.riskAssessmentSummary ?? previous.riskAssessmentSummary
+                updated.examPlanSummary = profile.examPlanSummary ?? previous.examPlanSummary
+                updated.guidanceUpdatedAt = profile.guidanceUpdatedAt ?? previous.guidanceUpdatedAt
+            }
+            data.memberMedicalProfile = updated
+        }
     }
 
     func memberLookupResult(for memberID: Int) -> MedicationReminderMemberLookupResult {
@@ -496,8 +569,8 @@ final class HomeViewModel: ObservableObject {
             return
         }
         do {
-            // 拉取该成员所有模块配置
             let settings = try await memberModuleSetupUseCase.loadModuleSettings(memberID: memberID)
+            guard memberID == selectedMemberID, !Task.isCancelled else { return }
             // 按展示序号升序排序后更新发布状态
             currentMemberModuleSettings = settings.sorted { $0.displayOrder < $1.displayOrder }
             logger.info(
@@ -505,7 +578,7 @@ final class HomeViewModel: ObservableObject {
                 module: logModule
             )
         } catch {
-            // 请求异常，清空配置并打印警告日志
+            guard memberID == selectedMemberID, !Task.isCancelled else { return }
             currentMemberModuleSettings = []
             logger.warning(
                 "首页成员模块配置加载失败 memberID=\(memberID) error=\(error.localizedDescription)",

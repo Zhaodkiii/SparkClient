@@ -115,7 +115,46 @@ struct ChatComposerPreparedAttachmentState: Equatable, Sendable {
     )
 }
 
+enum ChatConsultationMode: Equatable, Sendable {
+    case symptoms, medicine, report
+
+    var title: String {
+        switch self {
+        case .symptoms: return "AI 诊室"
+        case .medicine: return "查药品"
+        case .report: return "看报告"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .symptoms: return "stethoscope"
+        case .medicine: return "pills"
+        case .report: return "doc.text.magnifyingglass"
+        }
+    }
+
+    var hint: String {
+        switch self {
+        case .symptoms: return "描述哪里不舒服、持续多久"
+        case .medicine: return "输入药名或提供药盒上的信息"
+        case .report: return "可添加报告图片或 PDF，说明想了解的指标"
+        }
+    }
+
+    func question(_ text: String) -> String {
+        let request: String
+        switch self {
+        case .symptoms: request = "请帮我梳理症状，必要时逐项追问"
+        case .medicine: request = "请核对药品信息，名称不明确时先向我确认"
+        case .report: request = "请解读报告，标明对应的原始指标和单位"
+        }
+        return text.isEmpty ? request : request + "。\n" + text
+    }
+}
+
 struct ChatComposerDraft: Equatable, Sendable {
+    var consultationMode: ChatConsultationMode?
     var text: String = ""
     var attachments: [ChatComposerAttachmentPreview] = []
     var runtimeFlags: ChatComposerRuntimeFlags = ChatComposerRuntimeFlags()

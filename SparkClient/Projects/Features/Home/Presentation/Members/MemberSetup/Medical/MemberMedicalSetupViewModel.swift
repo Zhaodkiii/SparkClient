@@ -233,6 +233,7 @@ private enum MedicalProfileSaveScope {
 @MainActor
 final class MemberMedicalSetupViewModel: ObservableObject {
     @Published var birthDate: Date?
+    private var birthDateChanged = false
     @Published var gender: String
     @Published var heightCm: Double = 0
     @Published var weightKg: Double = 0
@@ -1407,16 +1408,49 @@ final class MemberMedicalSetupViewModel: ObservableObject {
         }
     }
 
-    func saveProgress() async {
-        guard member != nil, isSaving == false else { return }
+    func confirmBirthDate(_ date: Date) {
+        guard birthDate.map({ Calendar.current.isDate($0, inSameDayAs: date) }) != true else { return }
+        birthDate = date
+        birthDateChanged = true
+    }
+
+    // 生日属于成员本身。只提交用户确认过的变更，避免全量更新覆盖其它档案字段。
+    private func saveBirthDateIfNeeded() async throws {
+        guard birthDateChanged, let member, let birthDate else { return }
+        let saved = try await homeDependencies.medicalWorkflowAPI.update(
+            SparkMedicalSyncAPI.RemoteMember.self,
+            kind: .members,
+            id: member.id,
+            body: ["birth_date": MedicalDateCoding.encodeDateOnly(birthDate)]
+        )
+        guard saved.id == member.id, let date = saved.birthDate,
+              Calendar.current.isDate(date, inSameDayAs: birthDate) else {
+            throw NSError(domain: "MemberMedicalSetup", code: 1, userInfo: [
+                NSLocalizedDescriptionKey: L10n.text("task.preview.save_failed")
+            ])
+        }
+        birthDateChanged = false
+        applyCompleteDataPatch { data in
+            if data.member.id == saved.id { data.member.birthDate = date }
+        }
+        homeDependencies.memberContextStore.membersDidChange.send()
+    }
+
+    @discardableResult
+    func saveProgress() async -> Bool {
+        guard member != nil, isSaving == false else { return false }
         isSaving = true
+        errorMessage = nil
         defer { isSaving = false }
         do {
             syncDerivedValues()
+            try await saveBirthDateIfNeeded()
             _ = try await persistMedicalProfile(scope: saveScopeForCurrentEntry())
             _ = try await persistKeyIndicatorRecord()
+            return true
         } catch {
             errorMessage = error.localizedDescription
+            return false
         }
     }
 
@@ -1427,6 +1461,7 @@ final class MemberMedicalSetupViewModel: ObservableObject {
         defer { isSaving = false }
         do {
             syncDerivedValues()
+            try await saveBirthDateIfNeeded()
             let savedProfile = try await persistMedicalProfile(scope: .full)
             let savedKeyRecord = try await persistKeyIndicatorRecord()
             let summary = buildModuleSummary(profile: savedProfile, keyRecord: savedKeyRecord)
@@ -1603,8 +1638,8 @@ final class MemberMedicalSetupViewModel: ObservableObject {
     }
 
     private func apply(member: SparkMedicalSyncAPI.RemoteMember) {
-        if birthDate == nil {
-            birthDate = member.birthDate
+        if !birthDateChanged, let date = member.birthDate {
+            birthDate = date
         }
         if gender == "unknown" {
             gender = member.gender

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MemberBirthDateStepView: View {
     @Binding var draft: MemberSetupDraft
+    @State private var selection: Date?
     let onNext: () -> Void
     let onSkip: () -> Void
 
@@ -46,27 +47,34 @@ struct MemberBirthDateStepView: View {
         .navigationTitle(L10n.text("home.members.field.birth_date"))
         .navigationBarTitleDisplayMode(.inline)
         .memberSetupBottomBar(
-            primaryTitle: L10n.text("common.next", fallback: "下一步"),
+            primaryTitle: L10n.text("common.confirm") + " " + displayedDate.formatted(date: .abbreviated, time: .omitted),
             primaryEnabled: true,
-            onPrimary: onNext,
+            onPrimary: {
+                draft.birthDate = displayedDate
+                onNext()
+            },
             secondaryTitle: L10n.text("common.skip", fallback: "跳过"),
-            onSecondary: onSkip
+            onSecondary: {
+                draft.birthDate = nil
+                selection = nil
+                onSkip()
+            }
         )
     }
 
     private var birthDateBinding: Binding<Date> {
         Binding(
-            get: { draft.birthDate ?? defaultBirthDate },
-            set: { draft.birthDate = $0 }
+            get: { displayedDate },
+            set: { selection = $0 }
         )
     }
 
-    private var defaultBirthDate: Date {
-        Calendar.current.date(byAdding: .year, value: -24, to: Date()) ?? Date()
+    private var displayedDate: Date {
+        selection ?? draft.birthDate ?? Calendar.current.date(byAdding: .year, value: -24, to: Date()) ?? Date()
     }
 
     private var ageYears: Int? {
-        guard let birthDate = draft.birthDate else { return nil }
+        guard let birthDate = selection ?? draft.birthDate else { return nil }
         return Calendar.current.dateComponents([.year], from: birthDate, to: Date()).year
     }
 }

@@ -59,19 +59,21 @@ struct ChatGuideMessageCardView: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            ChatGuideMetricCarouselView(
-                sections: displayedMetricSections,
-                homeDestinationBuilder: homeDestinationBuilder,
-                onPageChanged: { section in
-                    logger.info(
-                        "chat.guide.metrics.page_changed section=\(section.id)",
-                        module: .general
-                    )
-                    Task {
-                        await reloadMetricSections(reason: "page_changed")
+            if payload.memberId != nil && !displayedMetricSections.isEmpty {
+                ChatGuideMetricCarouselView(
+                    sections: displayedMetricSections,
+                    homeDestinationBuilder: homeDestinationBuilder,
+                    onPageChanged: { section in
+                        logger.info(
+                            "chat.guide.metrics.page_changed section=\(section.id)",
+                            module: .general
+                        )
+                        Task {
+                            await reloadMetricSections(reason: "page_changed")
+                        }
                     }
-                }
-            )
+                )
+            }
 
             if payload.isShowingQuestionLoading {
                 ChatGuideQuestionLoadingSectionView(loadingTitle: loadingTitle)
@@ -103,7 +105,7 @@ struct ChatGuideMessageCardView: View {
     }
 
     private func reloadMetricSections(reason: String) async {
-        guard let metricSectionsProvider else { return }
+        guard payload.memberId != nil, let metricSectionsProvider else { return }
         reloadGeneration &+= 1
         let requestGeneration = reloadGeneration
         logger.info(

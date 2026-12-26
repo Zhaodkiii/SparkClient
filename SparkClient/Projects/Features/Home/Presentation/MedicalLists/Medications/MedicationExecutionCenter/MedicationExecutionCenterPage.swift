@@ -557,11 +557,21 @@ struct MedicationExecutionCenterPage: View {
                 .font(.title2.weight(.bold))
                 .foregroundStyle(.primary)
 
-            if pendingDoses.isEmpty {
+            let pending = pendingDoses
+            if pending.isEmpty && completedDoses.isEmpty {
+                if !isLoading {
+                    Label(L10n.text("care.meds.unscheduled"), systemImage: "calendar")
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(18)
+                        .background(Color(uiColor: .secondarySystemGroupedBackground),
+                                    in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                }
+            } else if pending.isEmpty {
                 MedicationExecutionAllDoneCard()
             } else {
                 VStack(spacing: 14) {
-                    ForEach(MedicationExecutionPlanner.groupByTime(pendingDoses), id: \.timeText) { group in
+                    ForEach(MedicationExecutionPlanner.groupByTime(pending), id: \.timeText) { group in
                         MedicationExecutionPendingCard(
                             timeText: group.timeText,
                             doses: group.doses,

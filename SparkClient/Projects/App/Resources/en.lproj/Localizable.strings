@@ -396,7 +396,7 @@
 "home.medical.medication_execution.section.record" = "Log";
 "home.medical.medication_execution.section.recorded" = "Logged";
 "home.medical.medication_execution.as_needed" = "As needed";
-"home.medical.medication_execution.all_done" = "All scheduled doses logged for today";
+"home.medical.medication_execution.all_done" = "All scheduled doses logged for this day";
 "home.medical.medication_execution.log_title_at_time" = "Logged at %@";
 "home.medical.medication_execution.log_title_all_drugs" = "All medications";
 "home.medical.medication_execution.log_title_medicine_box" = "Medicine cabinet";
@@ -2470,7 +2470,7 @@
 "medical.upload.action.return_to_picker" = "Back to selection";
 "medical.upload.action.restart" = "Start over";
 "medical.upload.action.continue_recognition" = "Continue recognition";
-"medical.upload.extract.retry.hint" = "The last result did not match the required format. Retry will include the failure details so the AI can correct the output.";
+"medical.upload.extract.retry.hint" = "Could not extract a complete report. Check the report type or choose a clear image or PDF of the full report.";
 "medical.upload.extract.retry.summary" = "Re-extracting · includes last failure context";
 "medical.upload.extract.retry.debug_field" = "Invalid field: %@";
 "medical.upload.extract.retry.debug_expected" = "Expected type: %@";
@@ -2858,7 +2858,7 @@
 "medical.upload.result.health_exam.category.other" = "Other";
 
 "medical.upload.result.health_exam.basic_info.title" = "Exam basic info";
-"medical.upload.result.health_exam.basic_info.subtitle" = "Supports local editing for header fields";
+"medical.upload.result.health_exam.basic_info.subtitle" = "Check the date, values and units against the original. Some results may be missing.";
 "medical.upload.result.health_exam.basic_info.nav" = "Edit exam basic info";
 "medical.upload.result.health_exam.basic_info.edit_title" = "Exam basic info";
 "medical.upload.result.health_exam.basic_info.institution" = "Institution";
@@ -2870,13 +2870,13 @@
 "medical.upload.result.health_exam.overview.title" = "Abnormal overview";
 "medical.upload.result.health_exam.overview.subtitle" = "High / Mid / Low risk layers";
 
-"medical.upload.result.health_exam.summary.title" = "Summary Row";
+"medical.upload.result.health_exam.summary.title" = "Results overview";
 "medical.upload.result.health_exam.summary.subtitle" = "Filter items by total/normal/abnormal";
-"medical.upload.result.health_exam.summary.total" = "Total";
+"medical.upload.result.health_exam.summary.total" = "All";
 "medical.upload.result.health_exam.summary.abnormal" = "Abnormal";
 
-"medical.upload.result.health_exam.groups.title" = "Category Groups";
-"medical.upload.result.health_exam.groups.subtitle" = "Inspect risk items in collapsible groups";
+"medical.upload.result.health_exam.groups.title" = "Results by category";
+"medical.upload.result.health_exam.groups.subtitle" = "Expand a category to review or edit results.";
 
 "medical.upload.result.health_exam.risk.high" = "High";
 "medical.upload.result.health_exam.risk.mid" = "Medium";
@@ -4205,3 +4205,188 @@ Sex affects screening recommendations such as breast, cervical, and prostate exa
 "task.preview.unavailable" = "This task card has changed. Return to the conversation to see its current status.";
 
 "task.detail.load_failed" = "Unable to load this task. Check your connection and member access.";
+
+/* Home archive */
+"home.archive.weight" = "Weight";
+"home.archive.height" = "Height";
+"home.archive.sleep" = "Average sleep";
+"home.archive.hours" = "hr";
+"home.archive.metrics.hint" = "Leave any field blank to keep its current value.";
+"home.archive.metrics.edit" = "Record measurements";
+"home.archive.cancel" = "Cancel";
+"home.archive.save" = "Save";
+"home.archive.none" = "Not recorded";
+"home.archive.metrics.range" = "Enter a value from %@ to %@ with up to two decimal places.";
+"home.archive.metrics.failure" = "Couldn’t save. Check your connection and editing permissions, then try again.";
+"home.archive.tab.data" = "Metrics";
+"home.archive.tab.documents" = "Records";
+"home.archive.tab.history" = "History";
+"home.archive.add.title" = "Add a family profile";
+"home.archive.add.create" = "Create or scan to link a profile";
+"home.archive.add.invites" = "View family invitations";
+"home.archive.add.hint" = "You manage profiles you create. For linked profiles, your family member decides what you can view and edit.";
+"home.archive.add.accessibility" = "Add a member or view invitations";
+"home.archive.member" = "Member details";
+"home.archive.settings" = "Health profile settings";
+"home.archive.share" = "Invite family to manage";
+"home.archive.show" = "Show dashboard data";
+"home.archive.hide" = "Hide dashboard data";
+"home.archive.menu" = "Manage profile";
+"home.archive.title" = "%@’s health profile";
+"home.archive.edit" = "Update profile";
+"home.archive.view" = "View profile";
+"home.archive.upload" = "Upload report";
+"home.archive.hidden" = "Data hidden. Tap to show.";
+"home.archive.measurements" = "Measurements";
+"home.archive.updated" = "Updated %@";
+"home.archive.tasks" = "Health tasks";
+"home.archive.pending" = "View tasks";
+"home.archive.blank" = "Not entered";
+"home.archive.allergies" = "Allergies";
+"home.archive.conditions" = "Chronic conditions";
+"home.archive.manage" = "Edit history and lifestyle";
+"home.archive.interpret" = "Review report";
+"home.archive.plan" = "Plan a checkup";
+"home.archive.empty.title" = "Create your first health profile";
+"home.archive.empty.hint" = "Track measurements and organize medical records for yourself or your family.";
+"home.archive.empty.add" = "Add member";
+"home.archive.error" = "Couldn’t load profile";
+"home.archive.retry" = "Try again";
+"home.archive.cases" = "Medical records";
+"home.archive.exams" = "Checkup reports";
+"home.archive.lab" = "Lab reports";
+"home.archive.medication" = "Today’s doses";
+"home.archive.prescriptions" = "Medication plans";
+"home.archive.medicine" = "Home pharmacy";
+"home.archive.medicine.view" = "View medicines";
+"home.archive.doses" = "%d scheduled";
+"home.archive.active" = "%d active";
+"home.archive.total" = "%d total";
+"home.archive.doctor" = "View health assistant in 3D";
+
+/* Care services */
+"tab.archive" = "Profiles";
+"tab.consult" = "Consult";
+"tab.services" = "Services";
+"care.choose" = "Choose a member in Profiles";
+"care.medical" = "Medical services";
+"care.reports" = "Report review";
+"care.reports.hint" = "Upload and ask AI";
+"care.checkup" = "Checkup plan";
+"care.checkup.hint" = "Plan with AI";
+"care.hospital" = "Find a hospital";
+"care.hospital.query" = "Hospital";
+"care.hospital.hint" = "View in Maps";
+"care.chat" = "Consultations";
+"care.chat.hint" = "View conversations";
+"care.meds" = "Medication";
+"care.meds.today" = "Today’s doses";
+"care.meds.today.hint" = "View schedule";
+"care.meds.plan" = "Medication plans";
+"care.meds.plan.hint" = "Medicines and alerts";
+"care.meds.cabinet" = "Home pharmacy";
+"care.meds.cabinet.hint" = "Stock and expiry";
+"care.follow" = "Follow-ups";
+"care.follow.hint" = "One-time or recurring";
+"care.daily" = "Daily health";
+"care.nutrition" = "Nutrition";
+"care.nutrition.hint" = "Log daily meals";
+"care.activity" = "Fitness";
+"care.activity.hint" = "View activity data";
+"care.schedule" = "%@ · Follow-ups";
+"care.sync" = "Couldn’t sync";
+"care.next" = "Plan a follow-up";
+"care.sync.hint" = "Open the plan list to retry";
+"care.next.hint" = "Add a date and reminder";
+"care.filter" = "Plan status";
+"care.active" = "Active";
+"care.ended" = "Ended";
+"care.retry" = "Couldn’t load plans. Tap to retry.";
+"care.ended.empty" = "No ended plans";
+"care.active.empty" = "No follow-ups";
+"care.ended.hint" = "Stopped or expired plans will appear here.";
+"care.active.hint" = "Add your next test and the date your clinician recommended.";
+"care.expired" = "Expired";
+"care.stopped" = "Stopped";
+"care.start" = "Starts %@";
+"care.reminder.today" = "Remind on this device at 09:00 on the day";
+"care.reminder.early" = "Remind on this device at 09:00, %d days early";
+"care.reminder.early.one" = "Remind on this device at 09:00 the day before";
+"care.stop.plan" = "Stop plan";
+"care.add" = "Add follow-up";
+"care.stop.confirm" = "Stopping this plan turns off reminders on this device.";
+"care.stop" = "Stop";
+"care.stop.success" = "Plan stopped";
+"care.stop.error" = "Couldn’t stop the plan. Check your connection and editing permissions, then try again.";
+"care.member" = "Add for %@";
+"care.title" = "Follow-up test (required)";
+"care.department" = "Department (optional)";
+"care.type" = "Type";
+"care.single" = "One-time";
+"care.recurring" = "Recurring";
+"care.unit" = "Repeat unit";
+"care.once" = "Once";
+"care.day" = "Day";
+"care.week" = "Week";
+"care.month" = "Month";
+"care.every.day" = "Every %d days";
+"care.every.week" = "Every %d weeks";
+"care.every.month" = "Every %d months";
+"care.every.day.one" = "Daily";
+"care.every.week.one" = "Weekly";
+"care.every.month.one" = "Monthly";
+"care.after.days" = "In %d days";
+"care.after.months" = "In %d months";
+"care.after.month" = "In 1 month";
+"care.first" = "Start date";
+"care.date" = "Follow-up date";
+"care.monthly.hint" = "In shorter months, use the last day. The original day resumes when available.";
+"care.notify" = "Remind on this device";
+"care.notify.today" = "On the day at 09:00";
+"care.notify.early" = "%d days early at 09:00";
+"care.notify.early.one" = "The day before at 09:00";
+"care.note" = "Notes (up to 50 characters)";
+"care.notify.hint" = "This plan is saved to the selected profile. You can schedule up to four upcoming reminders on this device and renew them from the plan.";
+"care.limits" = "Use up to 128 characters for the test, 64 for the department and 50 for notes.";
+"care.failure" = "Couldn’t save. Check your connection and member permissions, then try again.";
+"care.new" = "New follow-up";
+"care.cancel" = "Cancel";
+"care.saving" = "Saving…";
+"care.save" = "Save";
+"care.notify.off" = "Plan saved without device reminders.";
+"care.notify.past" = "The reminder time has passed. Your plan is still in the list.";
+"care.notify.denied" = "Notifications are off. Your plan is still in the list.";
+"care.notify.title" = "Health schedule";
+"care.notify.body" = "Open the app to see your upcoming schedule.";
+"care.notify.enabled" = "Reminders on this device: %d. Last reminder on %@.";
+"care.notify.error" = "Couldn’t schedule reminders. Try again from the plan.";
+
+"home.avatar.automatic" = "Automatic";
+
+"home.avatar.Doctor" = "Doctor";
+
+"home.avatar.Woman" = "Woman";
+
+"home.avatar.Man" = "Man";
+
+"home.avatar.Girl" = "Girl";
+
+"home.avatar.Boy" = "Boy";
+
+"home.avatar.Grandma" = "Grandma";
+
+"home.avatar.Grandpa" = "Grandpa";
+
+"home.avatar.choose" = "Change avatar";
+"home.archive.tab.activity" = "Activity";
+"home.archive.tip" = "Complete the profile to personalize your care.";
+"home.archive.readonly" = "Review shared records and recent changes.";
+"home.archive.edit.hint" = "History and lifestyle";
+"home.archive.view.hint" = "Profile and health details";
+"home.archive.upload.hint" = "Reports and records";
+"home.archive.open" = "Open";
+"home.archive.upload.button" = "Upload";
+
+"care.meds.unscheduled" = "No doses scheduled for this day";
+
+"medical.upload.review_title" = "Report review";

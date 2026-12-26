@@ -365,3 +365,202 @@
 "task.field.source" = "來源";
 
 "task.time.unspecified" = "未設定時間";
+
+/* Home archive */
+"home.archive.weight" = "體重";
+"home.archive.height" = "身高";
+"home.archive.sleep" = "平均睡眠";
+"home.archive.hours" = "小時";
+"home.archive.metrics.hint" = "只更新這次填寫的指標，留空將保留現有值。";
+"home.archive.metrics.edit" = "記錄身體指標";
+"home.archive.cancel" = "取消";
+"home.archive.save" = "儲存";
+"home.archive.none" = "未記錄";
+"home.archive.metrics.range" = "請輸入 %@ 至 %@ 之間的數值，最多兩位小數。";
+"home.archive.metrics.failure" = "無法儲存。請確認網路及成員編輯權限後再試。";
+"home.archive.tab.data" = "健康數據";
+"home.archive.tab.documents" = "就醫資料";
+"home.archive.tab.history" = "健康資訊";
+"home.archive.add.title" = "新增家庭檔案";
+"home.archive.add.create" = "建立檔案或掃碼綁定";
+"home.archive.add.invites" = "查看家人傳來的邀請";
+"home.archive.add.hint" = "新建後由你管理。綁定已有檔案時，可查看和編輯的內容以家人授權為準。";
+"home.archive.add.accessibility" = "新增成員或查看邀請";
+"home.archive.member" = "成員詳情";
+"home.archive.settings" = "健康檔案設定";
+"home.archive.share" = "邀請家人共同管理";
+"home.archive.show" = "顯示首頁數據";
+"home.archive.hide" = "隱藏首頁數據";
+"home.archive.menu" = "檔案管理";
+"home.archive.title" = "%@的健康檔案";
+"home.archive.edit" = "完善健康資訊";
+"home.archive.view" = "查看成員資料";
+"home.archive.upload" = "上傳報告";
+"home.archive.hidden" = "首頁數據已隱藏，點擊顯示";
+"home.archive.measurements" = "身體指標";
+"home.archive.updated" = "檔案更新於 %@";
+"home.archive.tasks" = "健康任務";
+"home.archive.pending" = "查看待辦";
+"home.archive.blank" = "未填寫";
+"home.archive.allergies" = "過敏史";
+"home.archive.conditions" = "慢性病史";
+"home.archive.manage" = "管理病史與生活習慣";
+"home.archive.interpret" = "解讀報告";
+"home.archive.plan" = "制定體檢計畫";
+"home.archive.empty.title" = "建立第一份健康檔案";
+"home.archive.empty.hint" = "為自己或家人記錄身體指標，整理就醫資料。";
+"home.archive.empty.add" = "新增成員";
+"home.archive.error" = "暫時無法載入檔案";
+"home.archive.retry" = "重新載入";
+"home.archive.cases" = "病歷";
+"home.archive.exams" = "體檢報告";
+"home.archive.lab" = "檢查檢驗";
+"home.archive.medication" = "今日用藥";
+"home.archive.prescriptions" = "用藥計畫";
+"home.archive.medicine" = "家庭藥箱";
+"home.archive.medicine.view" = "查看藥品";
+"home.archive.doses" = "%d 次";
+"home.archive.active" = "%d 項生效中";
+"home.archive.total" = "%d 份";
+"home.archive.doctor" = "查看檔案助手 3D 模型";
+
+/* Care services */
+"tab.archive" = "檔案";
+"tab.consult" = "諮詢";
+"tab.services" = "服務";
+"care.choose" = "前往檔案選擇成員";
+"care.medical" = "就醫服務";
+"care.reports" = "報告解讀";
+"care.reports.hint" = "上傳並諮詢 AI";
+"care.checkup" = "體檢方案";
+"care.checkup.hint" = "與 AI 一起規劃";
+"care.hospital" = "找醫院";
+"care.hospital.query" = "醫院";
+"care.hospital.hint" = "在地圖中查看";
+"care.chat" = "健康諮詢";
+"care.chat.hint" = "查看對話";
+"care.meds" = "用藥管理";
+"care.meds.today" = "今日用藥";
+"care.meds.today.hint" = "查看服藥日程";
+"care.meds.plan" = "用藥計畫";
+"care.meds.plan.hint" = "管理藥品和提醒";
+"care.meds.cabinet" = "家庭藥箱";
+"care.meds.cabinet.hint" = "庫存和有效期";
+"care.follow" = "複查計畫";
+"care.follow.hint" = "單次或定期";
+"care.daily" = "日常健康";
+"care.nutrition" = "飲食營養";
+"care.nutrition.hint" = "記錄每日飲食";
+"care.activity" = "運動健康";
+"care.activity.hint" = "查看活動數據";
+"care.schedule" = "%@ · 複查日程";
+"care.sync" = "暫時無法同步";
+"care.next" = "安排下一次複查";
+"care.sync.hint" = "進入計畫列表重試";
+"care.next.hint" = "新增日期和提醒";
+"care.filter" = "計畫狀態";
+"care.active" = "進行中";
+"care.ended" = "已結束";
+"care.retry" = "計畫載入失敗，點擊重試";
+"care.ended.empty" = "還沒有已結束的計畫";
+"care.active.empty" = "暫無複查安排";
+"care.ended.hint" = "停用或過期的計畫會顯示在這裡。";
+"care.active.hint" = "按照醫囑新增日期，記錄下次要做的檢查。";
+"care.expired" = "已過期";
+"care.stopped" = "已停用";
+"care.start" = "開始於 %@";
+"care.reminder.today" = "設定本機提醒 · 當天 09:00";
+"care.reminder.early" = "設定本機提醒 · 提前 %d 天 09:00";
+"care.reminder.early.one" = "設定本機提醒 · 提前 1 天 09:00";
+"care.stop.plan" = "停用計畫";
+"care.add" = "新增複查計畫";
+"care.stop.confirm" = "停用後本機將不再提醒";
+"care.stop" = "停用";
+"care.stop.success" = "計畫已停用";
+"care.stop.error" = "停用失敗，請檢查網路及編輯權限後再試。";
+"care.member" = "為 %@ 新增";
+"care.title" = "複查項目（必填）";
+"care.department" = "科別（選填）";
+"care.type" = "類型";
+"care.single" = "單次複查";
+"care.recurring" = "定期複查";
+"care.unit" = "週期單位";
+"care.once" = "單次";
+"care.day" = "天";
+"care.week" = "週";
+"care.month" = "月";
+"care.every.day" = "每 %d 天";
+"care.every.week" = "每 %d 週";
+"care.every.month" = "每 %d 月";
+"care.every.day.one" = "每 1 天";
+"care.every.week.one" = "每 1 週";
+"care.every.month.one" = "每 1 月";
+"care.after.days" = "%d 天後";
+"care.after.months" = "%d 個月後";
+"care.after.month" = "1 個月後";
+"care.first" = "首次日期";
+"care.date" = "複查日期";
+"care.monthly.hint" = "遇到短月取月末，之後恢復原日期。";
+"care.notify" = "在本機提醒";
+"care.notify.today" = "當天 09:00";
+"care.notify.early" = "提前 %d 天 09:00";
+"care.notify.early.one" = "提前 1 天 09:00";
+"care.note" = "注意事項（50 字以內）";
+"care.notify.hint" = "計畫儲存到目前成員。本機最多安排接下來四次提醒，可在計畫中重新設定。";
+"care.limits" = "項目最多 128 字，科別最多 64 字，備註最多 50 字。";
+"care.failure" = "儲存失敗，請檢查網路及成員權限後再試。";
+"care.new" = "新增複查";
+"care.cancel" = "取消";
+"care.saving" = "儲存中";
+"care.save" = "儲存";
+"care.notify.off" = "計畫已儲存，未開啟本機提醒。";
+"care.notify.past" = "提醒時間已過，計畫仍可在列表查看。";
+"care.notify.denied" = "通知權限未開啟，計畫仍可在列表查看。";
+"care.notify.title" = "健康日程";
+"care.notify.body" = "打開曉樂查看即將到來的安排。";
+"care.notify.enabled" = "已在本機安排 %d 次提醒，最後一次為 %@。";
+"care.notify.error" = "本機提醒設定失敗，請在計畫中重試。";
+
+"home.avatar.automatic" = "跟隨檔案";
+
+"home.avatar.Doctor" = "醫生";
+
+"home.avatar.Woman" = "女士";
+
+"home.avatar.Man" = "男士";
+
+"home.avatar.Girl" = "女孩";
+
+"home.avatar.Boy" = "男孩";
+
+"home.avatar.Grandma" = "奶奶";
+
+"home.avatar.Grandpa" = "爺爺";
+
+"home.avatar.choose" = "更換形象";
+"home.archive.tab.activity" = "運動睡眠";
+"home.archive.tip" = "完善檔案，讓曉樂更瞭解你的健康狀況。";
+"home.archive.readonly" = "查看已分享的健康資料，瞭解近期變化。";
+"home.archive.edit.hint" = "記錄病史與生活習慣";
+"home.archive.view.hint" = "基本資料與健康狀況";
+"home.archive.upload.hint" = "體檢報告、病歷等";
+"home.archive.open" = "去查看";
+"home.archive.upload.button" = "去上傳";
+
+"home.medical.medication_execution.all_done" = "當天的定時用藥已全部記錄";
+
+"care.meds.unscheduled" = "當天沒有定時用藥計畫";
+
+"medical.upload.extract.retry.hint" = "未能擷取完整的報告資訊。請檢查報告類型，或重新選擇清晰、完整的報告圖片或 PDF。";
+
+"medical.upload.review_title" = "報告辨識";
+
+"medical.upload.result.health_exam.summary.title" = "指標概覽";
+
+"medical.upload.result.health_exam.groups.title" = "分組查看";
+
+"medical.upload.result.health_exam.summary.total" = "全部";
+
+"medical.upload.result.health_exam.basic_info.subtitle" = "請對照原件核對日期、指標和單位，辨識結果可能有遺漏。";
+
+"medical.upload.result.health_exam.groups.subtitle" = "展開分組即可查看和編輯指標";

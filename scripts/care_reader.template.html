@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>晓乐健康 · 家庭健康工作台</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding-top:98px}body{margin:0;color:#152d41;background:#fff;font:16px/1.8 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;--blue:#005ccc;--line:#dce7ef;--sub:#526b80}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}button,input{font:inherit}button{cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #37a4ff;outline-offset:2px}
+header{background:white;position:sticky;top:0;z-index:2;border-bottom:1px solid var(--line)}.bar{display:flex;align-items:center;gap:20px;height:74px;padding:0 4.2%;margin:auto;max-width:1570px}
+.brand{display:flex;gap:12px;align-items:center;font-size:20px;font-weight:740;white-space:nowrap;color:#102a43}.brand svg{width:37px;height:37px}.meta{color:var(--sub);font-size:14px}.search{position:relative;margin-left:auto;width:min(335px,40vw)}input{padding:8px 16px;width:100%;background:#f2f6fa;color:inherit;border-radius:12px;border:1px solid #d9e5ef;font-size:15px}
+#results{position:absolute;right:0;width:min(470px,92vw);background:white;box-shadow:0 12px 40px #162b4529;max-height:65vh;overflow:auto;border-radius:15px;top:52px}#results a,#results span{display:block;padding:12px 18px;border-bottom:1px solid var(--line);font-size:14px}
+.layout{display:grid;max-width:1570px;margin:auto;grid-template-columns:215px minmax(0,1fr);gap:clamp(32px,5vw,88px);padding:0 4.2% 90px}
+aside{align-self:start;position:sticky;top:98px;max-height:calc(100vh - 120px);overflow:auto;padding:10px 0}.caption{font-size:12px;color:#547189;font-weight:650;letter-spacing:.1em;margin:0 12px 12px}
+nav a,#toc a{display:block;padding:9px 13px;border-radius:10px;color:#304c64;line-height:1.6}nav b{display:inline-block;width:34px;font-weight:500;font-size:12px;font-variant-numeric:tabular-nums;color:#728ca2}
+nav a.active,nav a:hover,#toc a:hover{background:#e6f1ff;color:#005ac7;text-decoration:none}nav a.active{font-weight:700}#toc{margin-top:22px;border-top:1px solid var(--line);padding-top:17px}#toc a{font-size:14px;padding:6px 12px}
+main{min-width:0;padding-top:38px;max-width:1130px}#where{color:#007570;letter-spacing:.08em;font-size:13px;font-weight:700}h1,h2,h3{line-height:1.4;text-wrap:balance}h1{font-size:clamp(26px,3vw,39px);letter-spacing:-.018em;margin:8px 0 20px}h2{margin:50px 0 16px;font-size:24px;padding-top:24px;border-top:1px solid var(--line)}h3{margin:28px 0 12px;font-size:19px;color:#124c72}p{margin:14px 0}li{margin:7px 0}ul,ol{padding-left:1.6em}li::marker{color:var(--blue);font-weight:700}
+table{border-collapse:separate;border-spacing:0;width:100%;border:1px solid var(--line);border-radius:14px;overflow:hidden;text-align:left;font-size:14.5px;line-height:1.7}th,td{padding:13px 15px;vertical-align:top;overflow-wrap:anywhere}th{background:#edf4f8;color:#31556d}td{border-top:1px solid var(--line)}td:first-child{min-width:95px;font-weight:600}tr:nth-child(even){background:#f9fbfd}.scroll{margin:19px 0;overflow:auto}
+.gallery{table-layout:fixed;min-width:0;margin:24px 0;background:#eef5fa;border:0;border-radius:20px}.gallery th,.gallery td{text-align:center;color:#36556b;min-width:0;border:none;padding:16px 9px 4px;background:transparent;font-size:14px}.gallery td{padding:10px 10px 20px}.gallery img,article p img{display:block;margin:auto;width:100%;max-width:240px;aspect-ratio:402/874;object-fit:contain;border-radius:18px;box-shadow:0 6px 16px #12385717;cursor:zoom-in}
+article p img{max-width:254px;margin:24px auto;border:1px solid #e4edf3}code{font-size:.9em;background:#f0f4f7;border-radius:5px;padding:2px 4px;overflow-wrap:anywhere}blockquote{border-left:3px solid #169b9b;margin:22px 0;padding:6px 16px;background:#f2faf9}footer{display:flex;justify-content:space-between;gap:15px;padding-top:22px;border-top:1px solid var(--line);margin-top:40px}
+dialog{border:none;background:transparent;color:white;max-width:100vw;max-height:100dvh;padding:12px;text-align:center}dialog::backdrop{background:#071524ed}dialog img{max-height:79dvh;max-width:94vw;border-radius:18px;cursor:zoom-in}dialog.zoom img{max-height:none;max-width:none;cursor:zoom-out}dialog.zoom section{left:0;width:calc(100vw - 36px);max-width:640px;margin:auto}dialog section{position:sticky;bottom:0;padding:8px;display:flex;align-items:center;justify-content:center;gap:12px;background:#142d44;border-radius:14px}dialog button{border:0;color:white;background:#35556e;padding:6px 12px;min-width:44px;white-space:nowrap;border-radius:9px}#legend{max-width:56vw;font-size:14px}body:has(dialog[open]){overflow:hidden}
+@media(max-width:960px){.layout{display:block}.bar{height:64px}.meta,#toc,aside .caption{display:none}aside{background:white;position:sticky;top:64px;z-index:1;padding:8px 0;border-bottom:1px solid var(--line)}nav{display:flex;overflow:auto;gap:5px}nav a{white-space:nowrap;font-size:15px;padding:7px 11px}nav b{display:none}main{padding-top:22px}html{scroll-padding-top:135px}.search{width:min(44vw,315px)}.gallery{margin:20px 0}}
+@media(max-width:620px){body{font-size:15px}.brand{font-size:17px;gap:6px}.brand svg{width:30px}input{font-size:14px;padding:7px 9px}h2{font-size:21px}h3{font-size:17px}.scroll table,.scroll tbody,.scroll tr,.scroll td{display:block;width:100%;min-width:0}.scroll thead{display:none}.scroll td{border:none;padding:6px 14px 9px}.scroll td:first-child{background:#edf4f8;font-weight:700;padding:10px 14px;color:#124c72}.scroll td:not(:first-child)::before{display:block;content:attr(data-label);font-size:12px;color:#526b80;font-weight:600}.scroll tr{padding-bottom:6px}.gallery{display:block;overflow:auto;scroll-snap-type:x proximity}.gallery th,.gallery td{min-width:55vw;max-width:55vw;scroll-snap-align:start}.gallery img{max-width:50vw}.gallery thead,.gallery tbody{display:table-row-group}#legend{font-size:12px}dialog section{gap:6px}dialog button{padding:5px 8px}}
+@media print{header,aside,#where,footer{display:none}article[hidden]{display:block}article{break-before:page}.layout{display:block;padding:0}.gallery img{max-width:145px}.gallery,tr{break-inside:avoid}table{font-size:10pt}.scroll{overflow:visible}main{padding:0}}
+</style></head>
+<body><header><div class="bar">
+<a href="#p0" class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="13" fill="#0065df"/><path d="M7 21h7l4-11 5 19 4-8h6" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/></svg>晓乐健康</a>
+<span class="meta">产品需求与交互设计　 /　 2026.12.26</span>
+<div class="search"><input id="query" type="search" aria-label="搜索全部章节" placeholder="搜索页面、流程和验收项"><div id="results"></div></div></div></header>
+<div class="layout"><aside><div class="caption">家庭健康工作台</div><nav>%%MENU%%</nav><div id="toc"></div></aside>
+<main><div id="where"></div>%%CHAPTERS%%<footer></footer></main></div>
+<dialog aria-label="截图查看器"><img alt=""><section><button id="prev" aria-label="上一张">←</button><span id="legend"></span><button id="next" aria-label="下一张">→</button><button id="close">关闭</button></section></dialog>
+<script>
+const one=s=>document.querySelector(s), all=s=>Array.from(document.querySelectorAll(s));
+const pages=all('article'), tabs=all('nav a'), q=one('#query'), res=one('#results'), modal=one('dialog');
+all('.scroll table').forEach(t=>{
+ const headers=[...t.querySelectorAll('th')].map(th=>th.textContent);
+ for(let row of t.querySelectorAll('tbody tr'))[...row.cells].forEach((td,i)=>td.dataset.label=headers[i]||'')
+});
+const sections=[], images=all('article img');
+function jump(name,text){let a=document.createElement('a');a.href='#'+name;a.textContent=text;return a}
+pages.forEach((page,i)=>{
+ let group;[...page.children].forEach((el,j)=>{
+ if(/^H[12]$/.test(el.tagName)){el.id=page.id+'-'+j;group={id:el.id,text:el.innerText||el.textContent,body:'',page:i};sections.push(group)}
+ if(group)group.body+=el.textContent.toLowerCase()+' '+[...el.querySelectorAll('img')].map(img=>img.alt).join(' ')
+ })
+})
+function openPage(){
+ const h=location.hash.slice(1), target=document.getElementById(h), page=target?.closest('article')||pages[0], idx=pages.indexOf(page);
+ pages.forEach((p,i)=>{p.hidden=i!==idx;tabs[i].classList.toggle('active',i===idx);if(i===idx)tabs[i].setAttribute('aria-current','page');else tabs[i].removeAttribute('aria-current')});
+ one('#toc').replaceChildren(...[...page.querySelectorAll('h2')].map(x=>jump(x.id,x.textContent)));
+ one('#where').textContent=idx===0?'iPhone 17 Pro　 /　 %%COUNT%% 张实测截图':'晓乐健康　 /　 '+tabs[idx].textContent.slice(2);
+ document.title=page.querySelector('h1').textContent+' · 晓乐健康';
+ one('footer').replaceChildren(jump(page.id,'↑ 回到本章开头'),jump(pages[(idx+1)%pages.length].id,idx===pages.length-1?'返回总览 →':tabs[idx+1].textContent.slice(2)+' →'));
+ if(target && target!==page)target.scrollIntoView();else window.scrollTo(0,0);
+ if(innerWidth<=960){
+ const nav=one('nav');nav.scrollLeft=tabs[idx].offsetLeft-nav.clientWidth/2+tabs[idx].offsetWidth/2
+ }
+ res.replaceChildren();q.value='';
+}
+q.oninput=()=>{res.replaceChildren();let v=q.value.trim().toLowerCase();if(!v)return;
+ for(let s of sections.filter(s=>s.body.includes(v)))res.append(jump(s.id,tabs[s.page].textContent.slice(2)+'  /  '+s.text));
+ if(!res.children.length){let span=document.createElement('span');span.textContent='没有找到匹配的内容';res.append(span)}};
+q.onfocus=()=>q.oninput();q.onkeydown=e=>{if(e.key==='Enter')res.querySelector('a')?.click();if(e.key==='Escape'){q.value='';res.replaceChildren()}};
+document.addEventListener('click',e=>{if(!e.target.closest('.search')||e.target.closest('#results a'))res.replaceChildren();if(e.target.closest('a')?.hash===location.hash&&location.hash)openPage()});
+let current=0,group=[];
+function show(img){group=[...img.closest('article').querySelectorAll('img')];current=group.indexOf(img);modal.classList.remove('zoom');one('dialog img').src=img.src;one('dialog img').alt=img.alt;one('#legend').textContent=(current+1)+' / '+group.length+'　'+img.alt;if(!modal.open)modal.showModal();modal.scrollTo(0,0)}
+images.forEach(img=>{img.tabIndex=0;img.setAttribute('role','button');img.onclick=()=>show(img);img.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(img)}}});
+one('#prev').onclick=()=>show(group[(current+group.length-1)%group.length]);one('#next').onclick=()=>show(group[(current+1)%group.length]);
+one('#close').onclick=()=>modal.close();one('dialog img').onclick=()=>modal.classList.toggle('zoom');
+modal.onkeydown=e=>{if(e.key==='ArrowLeft')one('#prev').click();if(e.key==='ArrowRight')one('#next').click()};
+addEventListener('beforeprint',()=>images.forEach(x=>x.loading='eager'));addEventListener('hashchange',openPage);openPage()
+</script></body></html>

@@ -15,6 +15,7 @@ struct ChatRuntimeTests {
             try await wire(mode: CommandLine.arguments[1], dir: URL(fileURLWithPath: CommandLine.arguments[2]))
             return
         }
+        try consultationScope()
         let oldAnswer = Data(#"{"question_id":"range","selected_option_i_ds":["today"]}"#.utf8)
         let answerRow = try JSONDecoder.chatRemote.decode(ToolQuestionResponse.self, from: oldAnswer)
         precondition(answerRow.questionID == "range" && answerRow.selectedOptionIDs == ["today"])
@@ -70,6 +71,39 @@ struct ChatRuntimeTests {
         scroll()
         timeline()
         print("PASS notification coalescing, SSE, scroll anchoring, streaming isolation and account switch")
+    }
+
+    @MainActor static func consultationScope() throws {
+        let store = ChatStateStore()
+        let first = UUID(), second = UUID()
+        store.setDraft("保留草稿", for: first)
+        store.setConsultationMode(.report, for: first)
+        store.setConsultationMode(.medicine, for: second)
+        let draft = store.composerDraft(for: first)
+        XCTAssertEqual(draft.consultationMode, .report)
+        XCTAssertTrue(draft.consultationMode?.question(draft.text).hasSuffix(draft.text) == true)
+        store.consumeDraft(for: first)
+        XCTAssertEqual(store.composerDraft(for: first).consultationMode, nil)
+        XCTAssertEqual(store.composerDraft(for: second).consultationMode, .medicine)
+        XCTAssertEqual(store.draft(for: second), "")
+        store.restoreUnsent(draft, for: first)
+        XCTAssertEqual(store.composerDraft(for: first), draft)
+        let input = ChatOrchestratorInferenceOptions.default
+        let limited = input.scopedToConsultation(memberID: nil)
+        XCTAssertTrue(!limited.useKnowledgeBag)
+        guard let allowed = limited.allowedToolNames else { fatalError("Missing tool restrictions") }
+        XCTAssertTrue(allowed.contains(SparkToolName.searchOnline.rawValue))
+        XCTAssertTrue(!allowed.contains(SparkToolName.saveMemory.rawValue))
+        XCTAssertTrue(!allowed.contains(SparkToolName.retrieveMemory.rawValue))
+        XCTAssertTrue(!allowed.contains(SparkToolName.queryMemberProfile.rawValue))
+        XCTAssertEqual(input.scopedToConsultation(memberID: 11), input)
+        var noWeb = input
+        noWeb.useWebSearch = false
+        XCTAssertTrue(!noWeb.scopedToConsultation(memberID: nil).useTools)
+        var tools = input
+        tools.allowedToolNames = [SparkToolName.retrieveMemory.rawValue]
+        XCTAssertTrue(!tools.scopedToConsultation(memberID: nil).useTools)
+        print("PASS consultation mode isolation, draft restoration, member-free policy and tool restrictions")
     }
 
     @MainActor static func wire(mode: String, dir: URL) async throws {

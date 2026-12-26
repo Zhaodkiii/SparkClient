@@ -5,6 +5,7 @@ struct MemberMedicalSetupSheetView: View {
     @StateObject var viewModel: MemberMedicalSetupViewModel
     @StateObject var examArchiveFlowViewModel: MemberMedicalExamArchiveFlowViewModel
     @State var path: [MedicalGuideRoute] = []
+    @State private var selectedBirthDate: Date?
     @State private var occupationSearchText = ""
     @State private var didApplyEntryRoute = false
     let homeDependencies: HomeFeatureDependencies
@@ -251,9 +252,16 @@ struct MemberMedicalSetupSheetView: View {
             step: 3,
             total: viewModel.totalGuideSteps,
             isLoading: viewModel.isSaving,
-            primaryTitle: basicInfoPrimaryTitle(after: .birthDate),
-            onSkip: { nextVisible(after: .birthDate) },
-            onNext: { nextVisible(after: .birthDate) }
+            primaryTitle: L10n.text("common.confirm") + " " + displayedBirthDate.formatted(date: .abbreviated, time: .omitted),
+            onSkip: {
+                selectedBirthDate = nil
+                nextVisible(after: .birthDate)
+            },
+            onNext: {
+                viewModel.confirmBirthDate(displayedBirthDate)
+                selectedBirthDate = nil
+                nextVisible(after: .birthDate)
+            }
         ) {
             VStack(spacing: 18) {
                 Text(L10n.text("member.setup.medical.general.7b42f9"))
@@ -262,13 +270,15 @@ struct MemberMedicalSetupSheetView: View {
                 DatePicker(
                     "出生日期",
                     selection: birthDateBinding,
+                    in: ...Date(),
                     displayedComponents: .date
                 )
                 .datePickerStyle(.graphical)
                 .labelsHidden()
                 .padding(.vertical)
                 .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(uiColor: .systemGroupedBackground)))
-                if let ageYears = viewModel.ageYears {
+                if let ageYears = Calendar.current.dateComponents([.year], from: displayedBirthDate, to: Date()).year,
+                   selectedBirthDate != nil || viewModel.birthDate != nil {
                     Text("年龄：\(ageYears) 岁")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
@@ -479,18 +489,21 @@ struct MemberMedicalSetupSheetView: View {
             primaryTitle: isSectionMode && entryMode == .basicProfile ? L10n.text("common.done") : "完成",
             onSkip: {
                 Task {
-                    await viewModel.saveProgress()
+                    guard await viewModel.saveProgress() else { return }
                     proceedFromSectionSummary(.basicSummary, fullFlowNext: .history)
                 }
             },
             onNext: {
                 Task {
-                    await viewModel.saveProgress()
+                    guard await viewModel.saveProgress() else { return }
                     proceedFromSectionSummary(.basicSummary, fullFlowNext: .history)
                 }
             }
         ) {
             VStack(alignment: .leading, spacing: 18) {
+                if let error = viewModel.errorMessage {
+                    Text(error).foregroundStyle(.red)
+                }
                 MedicalGuideGroupedCard {
                     MedicalGuideTextRow(
                         systemName: "person.fill",
@@ -2002,10 +2015,14 @@ struct MemberMedicalSetupSheetView: View {
         }
     }
 
+    private var displayedBirthDate: Date {
+        selectedBirthDate ?? viewModel.birthDate ?? Date()
+    }
+
     private var birthDateBinding: Binding<Date> {
         Binding(
-            get: { viewModel.birthDate ?? Date() },
-            set: { viewModel.birthDate = $0 }
+            get: { displayedBirthDate },
+            set: { selectedBirthDate = $0 }
         )
     }
 

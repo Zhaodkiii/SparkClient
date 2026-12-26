@@ -15,6 +15,16 @@ enum AppStoreReviewRequester {
             return
         }
 
+        // Don't interrupt onboarding or the first few visits to the family archive.
+        let defaults = UserDefaults.standard
+        let firstUse = "app_store_review.first_active_day"
+        if defaults.object(forKey: firstUse) == nil {
+            defaults.set(Date.now, forKey: firstUse)
+            return
+        }
+        guard let first = defaults.object(forKey: firstUse) as? Date,
+              Date.now.timeIntervalSince(first) >= 7 * 86_400 else { return }
+
         guard let scene = UIApplication.shared.connectedScenes
             .compactMap({ $0 as? UIWindowScene })
             .first(where: { $0.activationState == .foregroundActive }) else {

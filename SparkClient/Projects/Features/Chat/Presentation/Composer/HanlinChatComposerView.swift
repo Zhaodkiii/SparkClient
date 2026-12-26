@@ -5,10 +5,8 @@ import UniformTypeIdentifiers
 /// 专业版：毛玻璃容器 + `HanlinChatInputView`（与 `ChatComposerView` 无共用视图实现）+ 模型行。
 struct HanlinChatComposerView: View {
     let threadID: UUID
-    let modelReasoning: ChatModelReasoningContext
     @ObservedObject var stateStore: ChatStateStore
     @ObservedObject var memberContextStore: MemberContextStore
-    @ObservedObject var aiSettingsViewModel: AISettingsViewModel
     let boundMemberID: Int?
     let modelRows: [AIScenarioRemoteModelRow]
     let smallTasks: [SmallTask]
@@ -79,17 +77,18 @@ struct HanlinChatComposerView: View {
                 },
                 onClearHealthResourceRefs: {
                     stateStore.clearHealthResourceRefs(for: threadID)
+                },
+                mode: composerDraft.consultationMode,
+                onModeChange: { mode in
+                    stateStore.setConsultationMode(mode, for: threadID)
                 }
             )
 
             HanlinChatInputView(
                 threadID: threadID,
-                modelReasoning: modelReasoning,
                 stateStore: stateStore,
                 memberContextStore: memberContextStore,
-                aiSettingsViewModel: aiSettingsViewModel,
                 boundMemberID: boundMemberID,
-                modelRows: modelRows,
                 medicalQueryAPI: medicalQueryAPI,
                 initialCompleteData: initialCompleteData,
                 memberCompleteDataFetcher: memberCompleteDataFetcher,

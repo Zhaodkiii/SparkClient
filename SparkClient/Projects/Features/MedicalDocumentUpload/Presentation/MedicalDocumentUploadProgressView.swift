@@ -83,13 +83,6 @@ struct MedicalDocumentUploadProgressView: View {
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
                         }
-#if DEBUG
-                        ForEach(Array(viewModel.extractionRetryDebugLines.enumerated()), id: \.offset) { _, line in
-                            Text(line)
-                                .font(.caption2.monospaced())
-                                .foregroundStyle(.tertiary)
-                        }
-#endif
                     }
 
                     HStack(spacing: 16) {
@@ -202,7 +195,7 @@ private struct ProgressCardView: View {
                     .foregroundStyle(Color(.systemIndigo))
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(viewModel.progress?.title ?? "")
+                    Text(viewModel.progress?.overallOutcome == .failed ? L10n.text("medical.upload.review_title") : (viewModel.progress?.title ?? ""))
                         .font(.headline)
 
                     HStack(spacing: 8) {
@@ -232,7 +225,7 @@ private struct ProgressCardView: View {
     /// 格式："当前已用时 X 分 X 秒（预计约 X 分钟）"
     private var formattedTimeString: String? {
         let elapsed = viewModel.progress?.elapsedSeconds ?? 0
-        let estimated = viewModel.progress?.estimatedSeconds
+        let estimated = viewModel.progress?.overallOutcome == .failed ? nil : viewModel.progress?.estimatedSeconds
 
         guard elapsed > 0 || (estimated != nil && estimated! > 0) else { return nil }
 

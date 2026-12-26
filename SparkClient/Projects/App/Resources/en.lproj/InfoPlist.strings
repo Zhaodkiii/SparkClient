@@ -1,13 +1,13 @@
 /* Privacy permission usage descriptions — English */
-"NSBluetoothAlwaysUsageDescription" = "Look Health uses Bluetooth to discover nearby devices for in-person member sharing.";
-"NSCameraUsageDescription" = "Look Health uses the camera to take photos in chats and preview them before sending.";
-"NSMotionUsageDescription" = "Look Health uses device motion while the camera is open to orient photos correctly.";
-"NSHealthShareUsageDescription" = "Look Health reads steps, weight, sleep, and heart rate to show basic health information.";
-"NSHealthUpdateUsageDescription" = "Look Health writes health records only when you choose to save them.";
-"NSLocalNetworkUsageDescription" = "Look Health uses the local network to connect to the server for account verification and data sync.";
-"NSLocationAlwaysAndWhenInUseUsageDescription" = "Look Health uses your location to search nearby places, plan routes, and preview weather for your current location.";
-"NSLocationWhenInUseUsageDescription" = "Look Health uses your location to search nearby places, plan routes, and preview weather for your current location.";
-"NSMicrophoneUsageDescription" = "Look Health uses the microphone to record voice messages for AI health assistant conversations.";
-"NSPhotoLibraryAddUsageDescription" = "Look Health saves processed medical reports and case photos to your photo library when you choose to save them.";
-"NSPhotoLibraryUsageDescription" = "Look Health uses your photo library to select images in chats and preview them before sending.";
-"NSSpeechRecognitionUsageDescription" = "Look Health uses speech recognition to transcribe your voice input into text.";
+"NSBluetoothAlwaysUsageDescription" = "This app uses Bluetooth to discover nearby devices for in-person member sharing.";
+"NSCameraUsageDescription" = "This app uses the camera to take photos in chats and preview them before sending.";
+"NSMotionUsageDescription" = "This app uses device motion while the camera is open to orient photos correctly.";
+"NSHealthShareUsageDescription" = "This app reads steps, weight, sleep, heart rate, and nutrient intake to show basic health information.";
+"NSHealthUpdateUsageDescription" = "This app writes health records only when you choose to save them.";
+"NSLocalNetworkUsageDescription" = "This app uses the local network to connect to the server for account verification and data sync.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "This app uses your location to search nearby places, plan routes, and preview weather for your current location.";
+"NSLocationWhenInUseUsageDescription" = "This app uses your location to search nearby places, plan routes, and preview weather for your current location.";
+"NSMicrophoneUsageDescription" = "This app uses the microphone to record voice messages for AI health assistant conversations.";
+"NSPhotoLibraryAddUsageDescription" = "This app saves processed medical reports and case photos to your photo library when you choose to save them.";
+"NSPhotoLibraryUsageDescription" = "This app uses your photo library to select images in chats and preview them before sending.";
+"NSSpeechRecognitionUsageDescription" = "This app uses speech recognition to transcribe your voice input into text.";

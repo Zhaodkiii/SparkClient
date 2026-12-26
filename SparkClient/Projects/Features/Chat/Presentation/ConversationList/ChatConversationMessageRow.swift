@@ -3,7 +3,7 @@ import UIKit
 
 struct ChatConversationMessageRow: View {
     @State private var confirmDeletion = false
-    @State private var rowWidth: CGFloat = 0
+    let rowWidth: CGFloat
     @State private var bubbleMenuConfig: ChatBubbleMenuConfig?
     @State private var textSelectionPayload: ChatSelectableTextPayload?
 
@@ -48,8 +48,22 @@ struct ChatConversationMessageRow: View {
     var body: some View {
         HStack {
             if message.role == .assistant || message.role == .system {
-                longPressableBubble
-                    .frame(maxWidth: bubbleMaxWidth, alignment: .leading)
+                VStack(alignment: .leading, spacing: 0) {
+                    longPressableBubble
+                    if isLast, message.role == .assistant,
+                       message.deliveryState == .sent || message.deliveryState == .read,
+                       message.blocks.contains(where: { $0.kind == .text && $0.text?.isEmpty == false }),
+                       !message.blocks.contains(where: { $0.kind == .error || ($0.medicalRiskNotice?.riskLevel ?? .low) >= .medium || $0.kind == .assistantStatusCard }) {
+                        ChatConsultationNextSteps(
+                            message: message,
+                            stateStore: stateStore,
+                            memberContextStore: memberContextStore,
+                            api: detailViewModel.sparkMedicalQueryAPI
+                        )
+                        .padding(.horizontal, 12)
+                    }
+                }
+                .frame(maxWidth: bubbleMaxWidth, alignment: .leading)
                 Spacer(minLength: 0)
             } else {
                 Spacer(minLength: 40)
@@ -63,16 +77,6 @@ struct ChatConversationMessageRow: View {
         }
         .frame(maxWidth: .infinity, alignment: message.role == .user ? .trailing : .leading)
         .padding(8)
-        .background(
-            GeometryReader { proxy in
-                Color.clear.preference(key: RowWidthPreferenceKey.self, value: proxy.size.width)
-            }
-        )
-        .onPreferenceChange(RowWidthPreferenceKey.self) { width in
-            if abs(rowWidth - width) > 0.5 {
-                rowWidth = width
-            }
-        }
         .transparentFullScreenCover(
             isPresented: Binding(
                 get: { bubbleMenuConfig != nil },
@@ -459,7 +463,7 @@ struct ChatConversationMessageRow: View {
                 navigationCoordinator.activeSmallTaskPayload = payload
             },
             onGuideQuestionTap: { question in
-                detailViewModel.delivery.sendGuideQuestion(question, in: threadID)
+                detailViewModel.delivery.insertGuideQuestion(question, in: threadID)
             },
             onPresentToolPreview: { prompt, renderContext in
                 detailViewModel.presentToolDetailPreview(prompt: prompt, renderContext: renderContext)
@@ -796,17 +800,122 @@ struct ChatConversationMessageRow: View {
             .joined(separator: "\n")
     }
 
-    private struct RowWidthPreferenceKey: PreferenceKey {
-        static var defaultValue: CGFloat = 0
 
-        static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-            value = nextValue()
-        }
-    }
 }
 
 struct ChatSelectableTextPayload: Identifiable {
     let id = UUID()
     let title: String
     let text: String
+}
+
+/// Only mounted on the latest complete answer. No additional model request,
+/// no automatic submission and no replacement of an unfinished draft.
+private struct ChatConsultationNextSteps: View {
+    let message: ChatMessage
+    let stateStore: ChatStateStore
+    @ObservedObject var memberContextStore: MemberContextStore
+    let api: SparkMedicalQueryAPI
+    @State private var recheckMember: Member?
+    @State private var savedPlan: RecheckPlan?
+
+    private var member: Member? {
+        guard let thread = stateStore.selectedThread, thread.id == message.threadID,
+              let id = thread.memberID else { return nil }
+        return memberContextStore.context.members.first { $0.id == id }
+    }
+
+    private var suggestions: [String] {
+        let kinds = Set(message.blocks.map(\.kind))
+        if kinds.contains(.sleepVisualization) {
+            return ["哪些因素可能影响这次睡眠？", "下周可以如何跟踪变化？"]
+        }
+        if !kinds.isDisjoint(with: [.nutritionReadVisualization, .nutritionCards, .workoutVisualization, .stepVisualization, .energyVisualization]) {
+            return ["如何理解这组数据的变化？", "帮我整理成明天的行动清单"]
+        }
+        if kinds.contains(.searchSummary) {
+            return ["哪些结论有直接的资料支持？", "这些资料有哪些适用限制？"]
+        }
+        return ["请用简单的话概括重点", "接下来需要留意什么？"]
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("继续追问").font(.subheadline.weight(.semibold))
+                Spacer()
+                Text("点选填入草稿").font(.caption).foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 8)
+            ForEach(suggestions, id: \.self) { text in
+                Button {
+                    guard stateStore.selectedThreadID == message.threadID, !stateStore.isSending else { return }
+                    let original = stateStore.draft(for: message.threadID)
+                    guard !original.hasSuffix(text) else { return }
+                    stateStore.setDraft(original.isEmpty ? text : original + "\n" + text, for: message.threadID)
+                } label: {
+                    HStack {
+                        Text(text).font(.subheadline).multilineTextAlignment(.leading)
+                        Spacer()
+                        Image(systemName: "arrow.down.left").font(.caption)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                Divider()
+            }
+            if let member {
+                Button {
+                    recheckMember = member
+                } label: {
+                    Group {
+                        if let savedPlan, savedPlan.memberId == member.id {
+                            Label("\(member.name) · 已保存复查计划 · \(savedPlan.startDate)", systemImage: "checkmark.circle")
+                        } else {
+                            Label("为\(member.name)安排复查", systemImage: "calendar.badge.plus")
+                        }
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .frame(minHeight: 44)
+                }
+            }
+        }
+        .task(id: message.clientMessageID) {
+            savedPlan = nil
+            let thread = message.threadID
+            guard let member,
+                  let link = stateStore.recheckLinks[thread],
+                  link.member == member.id, link.message == message.clientMessageID,
+                  let plans = try? await api.rechecks(for: member.id), !Task.isCancelled,
+                  stateStore.recheckLinks[thread]?.plan == link.plan else { return }
+            savedPlan = plans.first { $0.id == link.plan && $0.next != nil }
+            if savedPlan == nil { stateStore.recheckLinks[thread] = nil }
+        }
+        .sheet(item: $recheckMember) { target in
+            NavigationStack {
+                RecheckPlanList(
+                    memberID: target.id,
+                    memberName: target.name,
+                    api: api,
+                    initialTitle: savedPlan?.memberId == target.id ? "" : "复查",
+                    onSaved: { plan in
+                        guard plan.memberId == member?.id else { return }
+                        savedPlan = plan
+                        stateStore.recheckLinks[message.threadID] = (message.clientMessageID, target.id, plan.id)
+                    },
+                    onStopped: { plan in
+                        guard savedPlan?.id == plan.id else { return }
+                        savedPlan = nil
+                        stateStore.recheckLinks[message.threadID] = nil
+                    }
+                )
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("关闭") { recheckMember = nil }
+                    }
+                }
+            }
+        }
+    }
 }

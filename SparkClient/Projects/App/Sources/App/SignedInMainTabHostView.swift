@@ -74,67 +74,34 @@ struct SignedInMainTabHostView: View {
             }
     }
 
-    @ViewBuilder
     private var tabContent: some View {
-        
-        
-        if #available(iOS 26.0, *) {
-            IOS26TabBarView(
-                session: currentSession,
-                routeStore: mainTab.routeStore,
-                homeDependencies: mainTab.homeDependencies,
-                knowledgeDependencies: mainTab.knowledgeDependencies,
-                popularScienceDependencies: mainTab.popularScienceDependencies,
-                taskManager: mainTab.taskManager,
-                homeViewModel: mainTab.homeViewModel,
-                medicalDocumentUploadViewModel: mainTab.medicalDocumentUploadViewModel,
-                knowledgeViewModel: mainTab.knowledgeViewModel,
-                popularScienceViewModel: mainTab.popularScienceViewModel,
-                chatStateStore: mainTab.chatStateStore,
-                chatListViewModel: mainTab.chatListViewModel,
-                chatDetailViewModel: mainTab.chatDetailViewModel,
-                chatAutoSmallTaskIntentStore: mainTab.chatAutoSmallTaskIntentStore,
-                chatAutoSmallTaskCoordinator: mainTab.chatAutoSmallTaskCoordinator,
-                autoSmallTaskRegistry: mainTab.autoSmallTaskRegistry,
-                settingsViewModel: mainTab.settingsViewModel,
-                accountManagementViewModel: mainTab.accountManagementViewModel,
-                aiSettingsViewModel: mainTab.aiSettingsViewModel,
-                versionUpdateCoordinator: mainTab.versionUpdateCoordinator,
-                pushAdapter: mainTab.pushAdapter,
-                externalMedicalDocumentImportCoordinator: mainTab.externalMedicalDocumentImportCoordinator,
-                launchIntentCoordinator: mainTab.launchIntentCoordinator,
-                activeHomeFullScreenCover: $activeHomeFullScreenCover,
-                guideHomeDestinationBuilder: guideHomeDestinationBuilder,
-            )
-        } else {
-            MainTabCoordinatorView(
-                session: currentSession,
-                routeStore: mainTab.routeStore,
-                homeDependencies: mainTab.homeDependencies,
-                knowledgeDependencies: mainTab.knowledgeDependencies,
-                popularScienceDependencies: mainTab.popularScienceDependencies,
-                taskManager: mainTab.taskManager,
-                homeViewModel: mainTab.homeViewModel,
-                medicalDocumentUploadViewModel: mainTab.medicalDocumentUploadViewModel,
-                knowledgeViewModel: mainTab.knowledgeViewModel,
-                popularScienceViewModel: mainTab.popularScienceViewModel,
-                chatStateStore: mainTab.chatStateStore,
-                chatListViewModel: mainTab.chatListViewModel,
-                chatDetailViewModel: mainTab.chatDetailViewModel,
-                chatAutoSmallTaskIntentStore: mainTab.chatAutoSmallTaskIntentStore,
-                chatAutoSmallTaskCoordinator: mainTab.chatAutoSmallTaskCoordinator,
-                autoSmallTaskRegistry: mainTab.autoSmallTaskRegistry,
-                settingsViewModel: mainTab.settingsViewModel,
-                accountManagementViewModel: mainTab.accountManagementViewModel,
-                aiSettingsViewModel: mainTab.aiSettingsViewModel,
-                versionUpdateCoordinator: mainTab.versionUpdateCoordinator,
-                pushAdapter: mainTab.pushAdapter,
-                externalMedicalDocumentImportCoordinator: mainTab.externalMedicalDocumentImportCoordinator,
-                launchIntentCoordinator: mainTab.launchIntentCoordinator,
-                activeHomeFullScreenCover: $activeHomeFullScreenCover,
-                guideHomeDestinationBuilder: guideHomeDestinationBuilder,
-            )
-        }
+        MainTabCoordinatorView(
+            session: currentSession,
+            routeStore: mainTab.routeStore,
+            homeDependencies: mainTab.homeDependencies,
+            knowledgeDependencies: mainTab.knowledgeDependencies,
+            popularScienceDependencies: mainTab.popularScienceDependencies,
+            taskManager: mainTab.taskManager,
+            homeViewModel: mainTab.homeViewModel,
+            medicalDocumentUploadViewModel: mainTab.medicalDocumentUploadViewModel,
+            knowledgeViewModel: mainTab.knowledgeViewModel,
+            popularScienceViewModel: mainTab.popularScienceViewModel,
+            chatStateStore: mainTab.chatStateStore,
+            chatListViewModel: mainTab.chatListViewModel,
+            chatDetailViewModel: mainTab.chatDetailViewModel,
+            chatAutoSmallTaskIntentStore: mainTab.chatAutoSmallTaskIntentStore,
+            chatAutoSmallTaskCoordinator: mainTab.chatAutoSmallTaskCoordinator,
+            autoSmallTaskRegistry: mainTab.autoSmallTaskRegistry,
+            settingsViewModel: mainTab.settingsViewModel,
+            accountManagementViewModel: mainTab.accountManagementViewModel,
+            aiSettingsViewModel: mainTab.aiSettingsViewModel,
+            versionUpdateCoordinator: mainTab.versionUpdateCoordinator,
+            pushAdapter: mainTab.pushAdapter,
+            externalMedicalDocumentImportCoordinator: mainTab.externalMedicalDocumentImportCoordinator,
+            launchIntentCoordinator: mainTab.launchIntentCoordinator,
+            activeHomeFullScreenCover: $activeHomeFullScreenCover,
+            guideHomeDestinationBuilder: guideHomeDestinationBuilder,
+        )
     }
 
 }

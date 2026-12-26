@@ -125,6 +125,7 @@ extension HomeFeatureDependencies {
         let repository = NutritionRepository(api: backend.nutrition)
         let dashboardUseCase = FitnessDashboardUseCase(
             healthKitStore: FitnessHealthKitStore(logger: logger),
+            medicalQueryAPI: backend.medicalQuery,
             nutritionGoalUseCase: NutritionGoalUseCase(repository: repository, logger: logger),
             nutritionDashboardUseCase: NutritionDashboardUseCase(repository: repository, logger: logger),
             logger: logger

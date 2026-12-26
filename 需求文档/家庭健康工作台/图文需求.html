@@ -1,0 +1,1659 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>晓乐健康 · 家庭健康工作台</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding-top:98px}body{margin:0;color:#152d41;background:#fff;font:16px/1.8 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;--blue:#005ccc;--line:#dce7ef;--sub:#526b80}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}button,input{font:inherit}button{cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #37a4ff;outline-offset:2px}
+header{background:white;position:sticky;top:0;z-index:2;border-bottom:1px solid var(--line)}.bar{display:flex;align-items:center;gap:20px;height:74px;padding:0 4.2%;margin:auto;max-width:1570px}
+.brand{display:flex;gap:12px;align-items:center;font-size:20px;font-weight:740;white-space:nowrap;color:#102a43}.brand svg{width:37px;height:37px}.meta{color:var(--sub);font-size:14px}.search{position:relative;margin-left:auto;width:min(335px,40vw)}input{padding:8px 16px;width:100%;background:#f2f6fa;color:inherit;border-radius:12px;border:1px solid #d9e5ef;font-size:15px}
+#results{position:absolute;right:0;width:min(470px,92vw);background:white;box-shadow:0 12px 40px #162b4529;max-height:65vh;overflow:auto;border-radius:15px;top:52px}#results a,#results span{display:block;padding:12px 18px;border-bottom:1px solid var(--line);font-size:14px}
+.layout{display:grid;max-width:1570px;margin:auto;grid-template-columns:215px minmax(0,1fr);gap:clamp(32px,5vw,88px);padding:0 4.2% 90px}
+aside{align-self:start;position:sticky;top:98px;max-height:calc(100vh - 120px);overflow:auto;padding:10px 0}.caption{font-size:12px;color:#547189;font-weight:650;letter-spacing:.1em;margin:0 12px 12px}
+nav a,#toc a{display:block;padding:9px 13px;border-radius:10px;color:#304c64;line-height:1.6}nav b{display:inline-block;width:34px;font-weight:500;font-size:12px;font-variant-numeric:tabular-nums;color:#728ca2}
+nav a.active,nav a:hover,#toc a:hover{background:#e6f1ff;color:#005ac7;text-decoration:none}nav a.active{font-weight:700}#toc{margin-top:22px;border-top:1px solid var(--line);padding-top:17px}#toc a{font-size:14px;padding:6px 12px}
+main{min-width:0;padding-top:38px;max-width:1130px}#where{color:#007570;letter-spacing:.08em;font-size:13px;font-weight:700}h1,h2,h3{line-height:1.4;text-wrap:balance}h1{font-size:clamp(26px,3vw,39px);letter-spacing:-.018em;margin:8px 0 20px}h2{margin:50px 0 16px;font-size:24px;padding-top:24px;border-top:1px solid var(--line)}h3{margin:28px 0 12px;font-size:19px;color:#124c72}p{margin:14px 0}li{margin:7px 0}ul,ol{padding-left:1.6em}li::marker{color:var(--blue);font-weight:700}
+table{border-collapse:separate;border-spacing:0;width:100%;border:1px solid var(--line);border-radius:14px;overflow:hidden;text-align:left;font-size:14.5px;line-height:1.7}th,td{padding:13px 15px;vertical-align:top;overflow-wrap:anywhere}th{background:#edf4f8;color:#31556d}td{border-top:1px solid var(--line)}td:first-child{min-width:95px;font-weight:600}tr:nth-child(even){background:#f9fbfd}.scroll{margin:19px 0;overflow:auto}
+.gallery{table-layout:fixed;min-width:0;margin:24px 0;background:#eef5fa;border:0;border-radius:20px}.gallery th,.gallery td{text-align:center;color:#36556b;min-width:0;border:none;padding:16px 9px 4px;background:transparent;font-size:14px}.gallery td{padding:10px 10px 20px}.gallery img,article p img{display:block;margin:auto;width:100%;max-width:240px;aspect-ratio:402/874;object-fit:contain;border-radius:18px;box-shadow:0 6px 16px #12385717;cursor:zoom-in}
+article p img{max-width:254px;margin:24px auto;border:1px solid #e4edf3}code{font-size:.9em;background:#f0f4f7;border-radius:5px;padding:2px 4px;overflow-wrap:anywhere}blockquote{border-left:3px solid #169b9b;margin:22px 0;padding:6px 16px;background:#f2faf9}footer{display:flex;justify-content:space-between;gap:15px;padding-top:22px;border-top:1px solid var(--line);margin-top:40px}
+dialog{border:none;background:transparent;color:white;max-width:100vw;max-height:100dvh;padding:12px;text-align:center}dialog::backdrop{background:#071524ed}dialog img{max-height:79dvh;max-width:94vw;border-radius:18px;cursor:zoom-in}dialog.zoom img{max-height:none;max-width:none;cursor:zoom-out}dialog.zoom section{left:0;width:calc(100vw - 36px);max-width:640px;margin:auto}dialog section{position:sticky;bottom:0;padding:8px;display:flex;align-items:center;justify-content:center;gap:12px;background:#142d44;border-radius:14px}dialog button{border:0;color:white;background:#35556e;padding:6px 12px;min-width:44px;white-space:nowrap;border-radius:9px}#legend{max-width:56vw;font-size:14px}body:has(dialog[open]){overflow:hidden}
+@media(max-width:960px){.layout{display:block}.bar{height:64px}.meta,#toc,aside .caption{display:none}aside{background:white;position:sticky;top:64px;z-index:1;padding:8px 0;border-bottom:1px solid var(--line)}nav{display:flex;overflow:auto;gap:5px}nav a{white-space:nowrap;font-size:15px;padding:7px 11px}nav b{display:none}main{padding-top:22px}html{scroll-padding-top:135px}.search{width:min(44vw,315px)}.gallery{margin:20px 0}}
+@media(max-width:620px){body{font-size:15px}.brand{font-size:17px;gap:6px}.brand svg{width:30px}input{font-size:14px;padding:7px 9px}h2{font-size:21px}h3{font-size:17px}.scroll table,.scroll tbody,.scroll tr,.scroll td{display:block;width:100%;min-width:0}.scroll thead{display:none}.scroll td{border:none;padding:6px 14px 9px}.scroll td:first-child{background:#edf4f8;font-weight:700;padding:10px 14px;color:#124c72}.scroll td:not(:first-child)::before{display:block;content:attr(data-label);font-size:12px;color:#526b80;font-weight:600}.scroll tr{padding-bottom:6px}.gallery{display:block;overflow:auto;scroll-snap-type:x proximity}.gallery th,.gallery td{min-width:55vw;max-width:55vw;scroll-snap-align:start}.gallery img{max-width:50vw}.gallery thead,.gallery tbody{display:table-row-group}#legend{font-size:12px}dialog section{gap:6px}dialog button{padding:5px 8px}}
+@media print{header,aside,#where,footer{display:none}article[hidden]{display:block}article{break-before:page}.layout{display:block;padding:0}.gallery img{max-width:145px}.gallery,tr{break-inside:avoid}table{font-size:10pt}.scroll{overflow:visible}main{padding:0}}
+</style></head>
+<body><header><div class="bar">
+<a href="#p0" class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="13" fill="#0065df"/><path d="M7 21h7l4-11 5 19 4-8h6" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/></svg>晓乐健康</a>
+<span class="meta">产品需求与交互设计　 /　 2026.12.26</span>
+<div class="search"><input id="query" type="search" aria-label="搜索全部章节" placeholder="搜索页面、流程和验收项"><div id="results"></div></div></div></header>
+<div class="layout"><aside><div class="caption">家庭健康工作台</div><nav><a href="#p0"><b>00</b>产品总览</a><a href="#p1"><b>01</b>档案</a><a href="#p2"><b>02</b>咨询</a><a href="#p3"><b>03</b>服务</a><a href="#p4"><b>04</b>视觉与交互</a><a href="#p5"><b>05</b>验收和维护</a></nav><div id="toc"></div></aside>
+<main><div id="where"></div><article id="p0"><h1>晓乐健康 · 家庭健康工作台</h1>
+<p><strong>产品需求与交互设计 · 2026 年 12 月 26 日</strong></p>
+<p>用户在档案里为家人记录健康信息，拿着一份资料进入咨询，再把选定的行动保存为复查计划。全程要能看清三件事，当前操作的是谁、回答用了哪些资料、保存的内容在哪里找。</p>
+
+<table class="gallery">
+<thead>
+<tr>
+  <th>档案 · 我在为谁记录</th>
+  <th>咨询 · 这次参考什么</th>
+  <th>服务 · 下次做什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/finalInstalled.png" alt="家庭成员、形象和建档入口" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/checkCold.png" alt="带报告提问，资料留在发送前的草稿区" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/cabinetBack.png" alt="当前成员最近一次复查和服务入口" /></td>
+</tr>
+</tbody>
+</table>
+<h2>先跑通这三条路径</h2>
+<h3>一　为家人建立可用的档案</h3>
+<ol>
+<li>在档案顶部选成员。新增时先确认新建还是绑定，姓名、关系和出生日期分别填写，未知信息允许暂缺。</li>
+<li>在「完善健康信息」查看已填项和缺项。身高、体重、睡眠可从下方抽屉直接记录，无需重走完整建档流程。</li>
+<li>保存后切到另一位成员，姓名、形象和指标跟随变化。切回后查看原值。在服务的「运动健康」核对同一成员的身高、体重和饮食。</li>
+</ol>
+<table class="gallery">
+<thead>
+<tr>
+  <th>在档案中录入</th>
+  <th>换成员检查隔离</th>
+  <th>运动页交叉核对</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/metricEdit.png" alt="输入指标时显示当前成员和单位" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/isolation.png" alt="另一成员未记录指标" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/fitnessFinal.png" alt="运动健康回显已录入的身高与体重" /></td>
+</tr>
+</tbody>
+</table>
+<h3>二　从一份体检报告到一次有依据的咨询</h3>
+<ol>
+<li>在档案点「上传报告」，选择成员和文件。识别后先核对日期、项目、单位和原件，确认无误才保存。</li>
+<li>在「就医资料」打开体检报告列表，按机构和日期找到记录。进入详情，点右下角咨询按钮，确认输入框上方出现资料预览。</li>
+<li>发送前允许移除资料或补充问题。点击发送后，用户消息显示可辨识的报告卡片。回答要区分报告原始值、历史数据和计算结果。</li>
+<li>返回档案仍能打开原记录。从服务的「报告解读」进入时，先展示看报告输入区，不能先发一条空解读。</li>
+</ol>
+<table class="gallery">
+<thead>
+<tr>
+  <th>核对结果</th>
+  <th>回看报告</th>
+  <th>发送资料卡</th>
+  <th>核对回答来源</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/verifyOCR.png" alt="确认成员、日期和识别项数" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/docBody.png" alt="报告内的单项实测值与附件" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/docSent.png" alt="点击发送后的报告卡片" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/secondReport3.png" alt="回复区分本次记录与先前输入" /></td>
+</tr>
+</tbody>
+</table>
+<h3>三　从回答到复查，再回到日程</h3>
+<ol>
+<li>已绑定成员且满足展示条件的回答末尾提供「安排复查」。未绑定时不代替用户选择本人。</li>
+<li>输入项目，选单次或定期，检查日期预览后保存。通知开关独立于计划，拒绝权限仍可保存。</li>
+<li>咨询里显示保存回执。服务首页展示当前成员最近的一次安排，详情可核对所有计划。</li>
+<li>停用前确认，成功后该项进入「已结束」。如果已无有效计划，首页恢复「安排下一次复查」。</li>
+</ol>
+<table class="gallery">
+<thead>
+<tr>
+  <th>选定日期</th>
+  <th>返回咨询</th>
+  <th>核对计划</th>
+  <th>停用后</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/linkRecheck.png" alt="聊天内新增复查" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/chatSaved.png" alt="回执显示对象与日期" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/denied.png" alt="拒绝通知仍可查看" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/endedFinal.png" alt="测试计划均已停用" /></td>
+</tr>
+</tbody>
+</table>
+<h2>哪份文档负责什么</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+  <th>需要确认的事</th>
+  <th>阅读位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>新增成员、形象、抽屉、健康信息、报告识别、就医资料</td>
+  <td><a href="#p1">01 档案</a></td>
+</tr>
+<tr>
+  <td>对话菜单、成员选择、发送、流式回答、资料引用、历史与恢复</td>
+  <td><a href="#p2">02 咨询</a></td>
+</tr>
+<tr>
+  <td>三组服务入口、复查排期、用药、营养和运动</td>
+  <td><a href="#p3">03 服务</a></td>
+</tr>
+<tr>
+  <td>一级导航、页面层次、动效、留白、深色与大字号</td>
+  <td><a href="#p4">04 视觉与交互</a></td>
+</tr>
+<tr>
+  <td>接口约束、已验证项、遗留问题、回归用例和更新方法</td>
+  <td><a href="#p5">05 验收和维护</a></td>
+</tr>
+</tbody>
+</table></div>
+<h2>适用范围</h2>
+<p>本版覆盖 iOS 家庭健康工作台和相应后端行为。文中的「实测」对应独立 iPhone 17 Pro 模拟器里的实际操作，「实现」表示已核对代码，「待验收」表示目标或尚未完成的验证。截图来自多个测试步骤，同一成员的指标、日程和草稿会随步骤变化。所有演示资料均为合成数据，AI 回复只用于检查产品交互。</p>
+<p><a href="../%E5%AF%B9%E8%AF%9D/%E8%AE%AF%E9%A3%9E%E6%99%93%E5%8C%BB%E4%BA%A4%E4%BA%92%E8%B0%83%E7%A0%94/README.md">讯飞晓医调研</a>保留竞品原图与当时的设计判断。当前产品的页面、流程和验收以本目录为准。<a href="../%E5%AF%B9%E8%AF%9D/%E8%AE%AF%E9%A3%9E%E6%99%93%E5%8C%BB%E4%BA%A4%E4%BA%92%E8%B0%83%E7%A0%94/%E6%A8%A1%E6%8B%9F%E5%99%A8%E9%AA%8C%E6%94%B6-20261226/README.md">实测记录</a>保留问题发现时的版本与操作结果。</p>
+</article>
+<article id="p1"><h1>01　档案</h1>
+
+<p>档案首页首先回答两个问题。现在看的是哪位家人？下一步可以为这位家人做什么？用户能在首页换人、记录指标、补充病史或上传报告，核对报告后再决定是否带入咨询。</p>
+<p>本文以 2026 年 12 月 26 日的 iPhone 17 Pro 模拟器验收和当前客户端为依据。TestQA 与 Tester 都是虚构成员。截图中的数值、报告和对话仅用于验证操作。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+  <th>标记</th>
+  <th>口径</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><strong>实测</strong></td>
+  <td>在简体中文、iOS 27.3、Debug 客户端上实际执行过，配图或验收记录能确认结果</td>
+</tr>
+<tr>
+  <td><strong>实现</strong></td>
+  <td>根据当前实现整理，包含本次没有逐项操作的分支</td>
+</tr>
+<tr>
+  <td><strong>待验收</strong></td>
+  <td>需补齐或单独验证的行为。文末用例给出通过条件</td>
+</tr>
+</tbody>
+</table></div>
+<h2>1　首页与成员切换</h2>
+<h3>1.1　首屏</h3>
+<p><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/finalInstalled.png" alt="档案首屏，当前选中 TestQA，人物右侧为完善健康信息和上传报告" /></p>
+<p><strong>实测</strong>　上方保留「档案、咨询、服务」三个文字标签。当前项加粗，蓝色短线居中。左侧是家庭入口，右侧是全局设置。下一行显示成员头像、姓名、加号和四宫格。蓝底白字表示当前成员。页面主体由浅蓝渐变背景、左侧人物、右侧提示与两张操作卡组成。底部露出四个分类，提示用户可以继续上滑。</p>
+<p><strong>实现</strong></p>
+<ul>
+<li>成员条可横向滚动。点未选中的成员只切换档案，选中的胶囊自动滚至可见区域。再次点当前成员进入成员详情。切换顶部工作台标签时保留这两种操作的区别。</li>
+<li>「完善健康信息」进入当前成员的维护模块。「上传报告」开启新的识别流程。整张卡可点，卡内按钮和图标指向同一操作。</li>
+<li>首页按账号和成员核对数据归属。切换时先取消上一次加载，清空旧成员的资料、计数及模块状态，关闭指标编辑页，再加载新成员。即使成员同名，也按成员标识区分。</li>
+<li>屏宽小于 335 pt 或字号达到系统 XXL 时，人物与操作卡改为上下排列。辅助功能大字号下，资料网格改为单列。选中项提供系统选中状态，不能只靠颜色识别。</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+  <th>页面状态</th>
+  <th>用户看到的内容</th>
+  <th>可执行操作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>初次加载</td>
+  <td>保留顶部导航，内容区显示进度</td>
+  <td>等待加载完成，不能提前显示空档案</td>
+</tr>
+<tr>
+  <td>无成员</td>
+  <td>医生形象、「创建第一份健康档案」和用途说明</td>
+  <td>点「添加成员」进入新增或绑定入口</td>
+</tr>
+<tr>
+  <td>成员已选，资料未返回</td>
+  <td>保留成员条和当前人物，抽屉显示加载状态</td>
+  <td>可继续换人，不能操作上位成员的数据</td>
+</tr>
+<tr>
+  <td>加载失败</td>
+  <td>「档案暂时无法加载」和「重新加载」</td>
+  <td>重试当前成员，不能把失败解释成零份记录</td>
+</tr>
+<tr>
+  <td>只有查看权限或演示成员</td>
+  <td>提示查看共享资料，操作卡变为「查看成员资料」和「就医资料」</td>
+  <td>可看详情、进入资料分类。指标加锁，隐藏编辑与上传入口</td>
+</tr>
+<tr>
+  <td>手动隐藏或应用失去活动状态</td>
+  <td>抽屉内容被遮挡，成员条和人物仍可见</td>
+  <td>手动隐藏后点「首页数据已隐藏，点击显示」恢复。切回应用时仍尊重手动隐藏状态</td>
+</tr>
+</tbody>
+</table></div>
+<h3>1.2　新增、绑定和管理</h3>
+<table class="gallery">
+<thead>
+<tr>
+  <th>加号打开的选项</th>
+  <th>新增成员第一步</th>
+  <th>四宫格管理菜单</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/addMemberChoices.png" alt="添加家庭档案菜单和授权说明" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/addMethods.png" alt="姓名为空时下一步不可用" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/memberGrid.png" alt="成员详情、健康档案设置、邀请和隐藏数据" /></td>
+</tr>
+</tbody>
+</table>
+<p><strong>实现</strong></p>
+<ol>
+<li>点加号打开「添加家庭档案」。待处理邀请数大于零时，加号右上角显示红点。用户可选「新建档案或扫码绑定」或「查看家人发来的邀请」。</li>
+<li>新建页先填姓名。去掉首尾空白后仍为空时禁用「下一步」。输入有效姓名后进入出生日期页。允许跳过日期，确认按钮明确展示将写入的年月日，不能选择未来日期。</li>
+<li>关系页按亲属关系列出选项。关系能推断性别时预选对应值，用户可以修正。改为无法推断的关系后需重新选择。性别未选时禁用「保存成员」。</li>
+<li>保存期间防止重复点击。创建成功后默认开启医疗模块，初始状态为未完成。用户可以稍后补充档案，无需当场填完医疗问卷。</li>
+<li>四宫格菜单与顶部设置分开。「成员详情」对应当前成员。「健康档案设置」仅可编辑时出现。「邀请家人共同管理」仅可分享时出现。「隐藏首页数据」随当前状态切换为「显示首页数据」。</li>
+</ol>
+<p><strong>待验收</strong>　验收图中入口写有「扫码绑定」，进入的新增姓名页只有关闭按钮。需让用户在新增与绑定之间明确选择。扫码或接受邀请时，先展示档案所属成员、与自己的关系及授权范围，确认后绑定已有档案。失效、重复绑定、取消或拒绝相机权限均保留返回路径。若成员创建成功而默认模块开通失败，重试只补开模块，避免再建一位同名成员。</p>
+<h3>1.3　人物与 3D 预览</h3>
+<table class="gallery">
+<thead>
+<tr>
+  <th>形象选择</th>
+  <th>横向拖动后的预览</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/chooseModel.png" alt="当前成员可选跟随档案和七个卡通形象，医生已勾选" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/spinOK.png" alt="医生模型朝向改变，身体保持直立" /></td>
+</tr>
+</tbody>
+</table>
+<p><strong>实测</strong>　点「更换形象」打开以当前成员姓名为标题的选择页。点形象后收起并更新首页。点人物本身进入 3D 预览，横拖查看侧面和背面，身体保持直立，点「完成」回到档案。</p>
+<p><strong>实现</strong>　默认「跟随档案」。形象选择按本机账号和成员分别保存。手动选择优先，恢复「跟随档案」后才重新按档案推算。形象不修改出生日期、性别或成员头像。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+  <th>自动匹配条件</th>
+  <th>女性</th>
+  <th>男性</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>0 至 17 周岁</td>
+  <td>女孩</td>
+  <td>男孩</td>
+</tr>
+<tr>
+  <td>18 至 64 周岁，或未填写生日</td>
+  <td>女士</td>
+  <td>男士</td>
+</tr>
+<tr>
+  <td>满 65 周岁</td>
+  <td>奶奶</td>
+  <td>爷爷</td>
+</tr>
+</tbody>
+</table></div>
+<p>未选择成员或性别无法匹配时用医生。没有成员时隐藏更换入口。首页只显示静态人物图，进入预览后才读取本地模型。加载时显示进度，资源不可用时保留对应静态图及退出按钮。横向拖动只绕竖轴旋转，双击恢复正面。</p>
+<h2>2　档案抽屉</h2>
+<p><strong>实现</strong>　成员条固定在内容上方。上滑让人物移出视口，四个分类吸附在成员条下。点分类会切换内容并滚到抽屉顶部，减少动态效果开启时取消滚动动画。大字号下分类可横向滑动。分类下方共用「解读报告」「制定体检计划」和当前成员的待处理任务。创建咨询期间禁用重复触发，任务同步失败可重试。</p>
+<h3>2.1　健康数据与指标编辑</h3>
+<table class="gallery">
+<thead>
+<tr>
+  <th>同一表单记录三项</th>
+  <th>TestQA 保存后</th>
+  <th>切到 Tester</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/metricEdit.png" alt="记录身体指标，体重字段获得焦点" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/saved.png" alt="TestQA 的体重 61 kg 和身高 170 cm" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/isolation.png" alt="Tester 的身高体重均为未记录" /></td>
+</tr>
+</tbody>
+</table>
+<p><strong>实测</strong>　TestQA 保存 61 kg、170 cm 后能在「身体指标」看到对应值。切换到 Tester 显示「未记录」，切回 TestQA 原值还在。右上角日期表示档案更新时间。指标下方的「健康任务」进入任务中心。</p>
+<p><strong>实现</strong>　指标为空时显示长横线、单位、未记录和加号。有值时显示数值、单位和铅笔。点卡片打开「记录身体指标」，表头显示成员名，自动聚焦所点字段。三项都可以在一次编辑中填写。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+  <th>字段</th>
+  <th>单位</th>
+  <th>可保存范围</th>
+  <th>回显位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>体重</td>
+  <td>kg</td>
+  <td>0.1 至 1000</td>
+  <td>健康数据、运动健康</td>
+</tr>
+<tr>
+  <td>身高</td>
+  <td>cm</td>
+  <td>0.1 至 350</td>
+  <td>健康数据、运动健康</td>
+</tr>
+<tr>
+  <td>平均睡眠</td>
+  <td>小时</td>
+  <td>0 至 24</td>
+  <td>运动睡眠、健康信息摘要</td>
+</tr>
+</tbody>
+</table></div>
+<p>以上是输入校验范围。支持小数点或小数逗号，最多两位小数。旧值作占位，留空保留旧值。全空、超出范围、指数写法或小数位过多时无法保存，错误显示在对应字段下。平均睡眠填 0 与未记录分开表示。</p>
+<p>保存前再次核对账号、成员和编辑权限，仅提交本次填写的字段。保存中禁用表单与重复提交。成功后收起表单并更新档案，失败保留输入，提示检查网络和编辑权限。响应返回时若账号或成员已变更，不能刷新当前页面为旧成员的数据。</p>
+<h3>2.2　运动睡眠</h3>
+<table class="gallery">
+<thead>
+<tr>
+  <th>档案内的平均睡眠</th>
+  <th>同成员运动健康看板</th>
+  <th>切换后的看板</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/sleep.png" alt="平均睡眠 8 小时及运动健康入口" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/fitnessFinal.png" alt="TestQA 的体重、身高、BMI 和饮食" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/fitOther.png" alt="Tester 无对应测量值" /></td>
+</tr>
+</tbody>
+</table>
+<p><strong>实测</strong>　「运动睡眠」显示手工记录的平均睡眠 8 小时。通过服务打开同一运动健康看板，TestQA 显示 61.00 kg、BMI 21.1、170.0 cm，切到 Tester 后不显示 TestQA 的测量值和早餐。</p>
+<p><strong>实现</strong>　点平均睡眠进入同一指标表单。点「运动健康」进入看板。体重、身高优先读当前成员档案，缺值时才读取同成员营养档案中的相应当前值。两项齐全才计算 BMI，保留一位小数。个人平均睡眠和设备当天睡眠分开显示。未绑定 Apple 健康时可选择「去绑定」或「暂不」，不会阻断档案查看。</p>
+<h3>2.3　就医资料</h3>
+<p><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/records.png" alt="体检报告保存后就医资料显示一份，其他栏位保持原计数" /></p>
+<p><strong>实测</strong>　体检报告提交成功后，当前成员的「体检报告」变为 1 份。点该卡进入报告列表，重开仍可查看记录与附件。</p>
+<p><strong>实现</strong>　两列卡片按业务类型展示，零份仍可进入列表。病历、体检报告、检查检验分别显示资料份数。今日用药显示次数，用药计划显示生效中项目数，家庭药箱显示「查看药品」。进入列表时沿用当前成员，返回后刷新受影响的分类。药箱没有可用成员时提示先选择成员。</p>
+<h3>2.4　健康信息</h3>
+<p><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/infoTab.png" alt="健康信息按基础档案、健康病史与症状记录、生活习惯、过往体检档案及风险评估分组" /></p>
+<p><strong>实测</strong>　摘要按组纵向展示，TestQA 已填的身高、体重、职业、睡眠和体检年份能被快速浏览。病史资料不足时显示「待补充」。</p>
+<p><strong>实现</strong>　按服务端返回的分组顺序呈现标题和摘要。空摘要标为「未填写」。尚无分组时回退为过敏史和慢性病史，空值显示「未记录」。可编辑成员下方提供「管理病史与生活习惯」，进入维护模块。未填、未知及明确回答「无」需保留各自语义。</p>
+<h2>3　完善健康信息</h2>
+<h3>3.1　选择维护模块</h3>
+<p><strong>实现</strong>　从首页白卡、四宫格「健康档案设置」或健康信息管理入口进入。顶部展示成员名、关系及完成标记，下面列出「医疗模块」和「饮食健康」。加载已有配置时展示进度并防止重复操作。进入模块后可分节填写。至少选中一项才可完成，已选模块全部填完后才显示完成标记。</p>
+<p>生活习惯在医疗模块中维护，平均睡眠还可在档案抽屉快速记录。独立的「日常健康」模块目前隐藏，不能将其计入待完成数量。</p>
+<h3>3.2　医疗模块</h3>
+<table class="gallery">
+<thead>
+<tr>
+  <th>选择分节</th>
+  <th>确认生日</th>
+  <th>重启后查看基础档案</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/saveProfile.png" alt="医疗模块显示分节完成进度与开始全部流程" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/birthSure.png" alt="确认按钮明确写出 2002 年 12 月 26 日" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/readBack.png" alt="重启后基础档案概览中的生日、身高、体重和职业" /></td>
+</tr>
+</tbody>
+</table>
+<p><strong>实测</strong>　选择生日并明确确认，填写职业、久坐情况后保存。重新启动并打开基础档案，日期仍为 2002 年 12 月 26 日，身高和体重仍为 170 cm 与 61 kg。日历初始高亮不代表用户已经填写。</p>
+<p><strong>实现</strong>　顶部显示当前成员与分节进度。用户可「开始全部流程」，也可点某个分节进入。每节保留概要、完成状态和返回入口。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+  <th>分节</th>
+  <th>主要内容</th>
+  <th>关键交互</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>基础档案</td>
+  <td>性别、出生日期、身高体重、职业、久坐时间</td>
+  <td>跳过已有数据的重复提问，在概览点任意行可重新编辑。生日经确认写回成员资料，保存失败留在本页</td>
+</tr>
+<tr>
+  <td>健康病史与症状记录</td>
+  <td>症状观察、慢病、长期用药、手术、过敏、家族病史</td>
+  <td>先选择有无和填写状态，再录入相关详情。已有记录可从概览检查</td>
+</tr>
+<tr>
+  <td>生活习惯</td>
+  <td>吸烟、饮酒、运动、睡眠</td>
+  <td>按所选习惯展开频率、强度或时长，保存后可在健康信息回看摘要</td>
+</tr>
+<tr>
+  <td>过往体检档案</td>
+  <td>历史报告、体检时间、机构、关注指标</td>
+  <td>查看已有报告并补充缺项，核对信息归属后保存</td>
+</tr>
+</tbody>
+</table></div>
+<p><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/profileExit2.png" alt="医疗档案总览中可逐行返回修正基础生理、职业、生活习惯及病史" /></p>
+<p><strong>待验收</strong>　中断后再次进入，从已保存分节继续。跳过未答内容不得把该节标记为已完成。保存失败时保留编辑值和当前步骤，能直接重试。更换成员后不得沿用上位成员尚未保存的表单。</p>
+<h3>3.3　饮食健康</h3>
+<p><strong>实现</strong>　饮食健康从「基础信息」进入，按身高、体重、目标、能量、营养素目标、摘要顺序填写。用户可回到前一步修改。保存前核对当前成员、当前体重、目标方向、每日能量及营养素分配。摘要页负责提交，填写中途不应把目标体重当作本次测量值。</p>
+<p><strong>待验收</strong>　档案测量与营养目标值有差异时，分别标明来源和用途，修改目标不得覆盖档案实测值。验证需覆盖首次设置、修改已有目标、跳过、保存失败和跨成员切换。本次早餐录入与看板联动不能代替整套营养目标验收。</p>
+<h2>4　上传、核对与保存报告</h2>
+<h3>4.1　选择资料与识别</h3>
+<table class="gallery">
+<thead>
+<tr>
+  <th>选择成员和来源</th>
+  <th>正在识别</th>
+  <th>无效图片反馈</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/uploadOptions.png" alt="AI 报告抽取提供拍摄、照片与文件" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/testedSingle.png" alt="体检报告正在进行智能分析" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/ocrFeedback.png" alt="无效图片在识别页显示重选及重试入口，标题为修订前版本" /></td>
+</tr>
+</tbody>
+</table>
+<p><strong>实测</strong>　首页点「上传报告」进入「AI 报告抽取」。测试使用合成图片。普通指标界面截图无法作为完整报告时，识别页说明原因并提供重选或重试。失败截图拍摄于状态标题修改前，验收时标题应与失败状态一致。</p>
+<p><strong>实现</strong></p>
+<ol>
+<li>顶部显示当前成员和报告类型。默认自动识别，也可手选病例、体检报告、医疗报告、处方、服药计划或药品。来源菜单提供拍摄、照片和文件，文件选择器支持图片与 PDF。</li>
+<li>选择后预览附件，可继续添加或清空。已选有效成员且至少有一个文件时才能开始。清空所选文件不会删除已有档案。</li>
+<li>识别页逐步展示文档准备、文字识别、类型识别及智能分析。完成步骤显示结果，当前步骤显示进度。识别过程中可以取消，分析失败可调整类型或重新选择资料。</li>
+<li>识别结束按资料类型进入相应核对页。自动识别出报告类型不等于已经保存。以下页面以本次实际走通的体检报告为准。</li>
+</ol>
+<h3>4.2　核对、纠错与提交</h3>
+<p><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/verifyOCR.png" alt="核对页最先确认成员、指标总数，再检查体检机构、日期及异常概览" /></p>
+<p><strong>实测</strong>　首次使用含身高和体重的合成图片时，只识别到体重，测试人员放弃保存。之后用一份原件只含体重 61 kg 的合成报告，核对成员、机构、日期、指标总数与原件一致后提交。两次识别是不同样本，单项成功不代表多项识别完整。</p>
+<p><strong>实现</strong></p>
+<ul>
+<li>首屏先确认结果将归入的成员，再展示指标总数。基本信息包含体检机构、报告编号、体检日期、类型和总结。点「编辑」修正。空项用占位表示。</li>
+<li>按异常概览、指标概览、分组明细查看结果。核对项目、数值、单位和原件，缺失信息不得用其他成员或其他时间的数据填补。</li>
+<li>底部固定「返回」与「提交保存」。提交前校验体检机构非空，填写的体检日期完整，各指标均有项目名和结果值。存在阻断项时先修正，不发送保存请求。</li>
+<li>提交中防止重复保存。成功后以保存回执更新对应成员的列表、档案计数及附件关联。失败时保留核对结果，明确下一步可重试的操作。</li>
+</ul>
+<p><strong>待验收</strong>　核对页支持原件与识别结果快速对照，明显展示「识别到 1 项」等总数。用户发现漏项时应能补录、重识别或放弃。切换归属成员须重新确认，并在提交前复核编辑权限。网络中断后重试时先核对已有回执，避免重复生成业务单据和附件。</p>
+<h3>4.3　列表、详情与附件</h3>
+<table class="gallery">
+<thead>
+<tr>
+  <th>报告列表</th>
+  <th>报告详情</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/newDoc.png" alt="重开报告列表后可见一条体检记录及一个附件" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/docBody.png" alt="详情按指标状态及分组查看，基础体征只有一项体重，附件可预览" /></td>
+</tr>
+</tbody>
+</table>
+<p><strong>实测</strong>　重开「体检报告」，列表仍有同一份虚构测试中心报告。详情中「基础体征」只有体重一项，原始附件仍在。</p>
+<p><strong>实现</strong>　列表顶部可查看归档记录，筛选条提供全部、有摘要、有附件。体检报告搜索按机构、报告编号、摘要匹配，并叠加当前筛选结果。卡片显示日期、机构、附件及检查项计数，点「查看详情」进入。详情可筛选全部、正常、异常，展开分组查看指标和附件。归档记录与当前列表分开。</p>
+<p><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/examEmpty.png" alt="医疗检查报告空状态，底部可手动添加、拍摄添加或搜索检查报告" /></p>
+<p><strong>实测</strong>　体检与检查分别显示「搜索体检报告」「搜索检查报告」。检查检验入口进入「医疗检查报告」，可切换全部、实验室检查、影像学检查等分类。当前成员没有检查报告时，页面提示上传后将在此显示，并保留手动添加与拍摄添加入口。</p>
+<p><strong>待验收</strong>　无搜索结果时可清空关键词恢复列表。报告原件或附件预览失败时允许重试，返回仍保留当前成员、筛选条件和浏览位置。</p>
+<h3>4.4　带资料进入咨询</h3>
+<table class="gallery">
+<thead>
+<tr>
+  <th>详情发起咨询</th>
+  <th>用户主动发送</th>
+  <th>回复中区分资料来源</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/docChat.png" alt="输入区上方出现可移除的档案资料草稿" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/docSent.png" alt="用户确认发送后出现体检报告卡片" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/secondReport3.png" alt="回复将本次体重、历史身高与推算的 BMI 分开说明" /></td>
+</tr>
+</tbody>
+</table>
+<p><strong>实测</strong>　点详情的咨询入口，报告以可移除的引用卡进入草稿。核对咨询对象和报告后点发送，消息卡显示资料类型、机构、日期及附件数。测试中首次回复混用了上文与本次数据，复测样例已区分报告里的 61 kg、此前提供的 170 cm 和推算出的 BMI。该样例不能保证所有回复都能正确区分来源。</p>
+<p><strong>待验收</strong>　发送或重新生成时都要区分原件记录、历史信息和推算结果。更换咨询对象后，不能把原成员的附件直接发送给新成员的会话。移除草稿引用或取消咨询不影响已保存报告。普通「解读报告」入口需允许重新选资料，不能默认将全部档案带入咨询。</p>
+<h2>5　可执行验收清单</h2>
+<p>使用独立测试账号。准备可编辑成员 A、无测量数据成员 B、只读成员 C，以及两份原件内容已知的合成图片。以下用例按单项判定，未跑过的分支需另附记录。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+  <th>编号</th>
+  <th>复现操作</th>
+  <th>通过条件</th>
+  <th>验证范围</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>A01</td>
+  <td>新账号进入档案，姓名输入空格，再输入有效姓名，跳过生日并保存</td>
+  <td>空格不能继续。生日仍为空，成员只创建一次，医疗模块已开启且未填完</td>
+  <td>新增已测，空白与跳过待验</td>
+</tr>
+<tr>
+  <td>A02</td>
+  <td>在已有档案补录生日，返回概览保存，重启再看</td>
+  <td>确认按钮、概览与重启后日期一致，不偏移一天</td>
+  <td>已测</td>
+</tr>
+<tr>
+  <td>A03</td>
+  <td>在 A、B 间切换，随后模拟弱网连续点 A、B、A</td>
+  <td>首次点其他人只切换。等待和响应乱序期间无上一成员指标、附件或任务闪现</td>
+  <td>常规切换已测，乱序待验</td>
+</tr>
+<tr>
+  <td>A04</td>
+  <td>给 A 选医生，B 用跟随档案，重新打开 A，横拖、双击、关闭</td>
+  <td>两人选择独立，模型直立，双击回正，返回不改变成员</td>
+  <td>选择与横拖已测，双击待验</td>
+</tr>
+<tr>
+  <td>A05</td>
+  <td>设置年龄分别为 17、18、64、65 周岁，切换自动与手动</td>
+  <td>自动形象按年龄边界变化。手动形象保持不变，选择不影响生日</td>
+  <td>待验</td>
+</tr>
+<tr>
+  <td>A06</td>
+  <td>检查 C 的首页和四宫格，随后使用 A 打开表单并撤销写权限</td>
+  <td>C 不出现写入口。A 的未授权提交失败，不覆盖资料</td>
+  <td>待验</td>
+</tr>
+<tr>
+  <td>A07</td>
+  <td>A 填 61、170、8，保存后切到 B 再返回</td>
+  <td>A 三项保持，B 显示未记录。A 运动页 BMI 为 21.1</td>
+  <td>已测</td>
+</tr>
+<tr>
+  <td>A08</td>
+  <td>只改体重为 61,5，再测睡眠 0、24、24.01，最后断网保存</td>
+  <td>小数逗号可用，留空不清值。前两项睡眠通过，超限禁用，失败保留输入</td>
+  <td>待验</td>
+</tr>
+<tr>
+  <td>A09</td>
+  <td>进入医疗概览修改职业与久坐，选填生活习惯，再设置饮食目标</td>
+  <td>分节状态与保存内容一致，健康信息可回看。目标体重不会替换实测值</td>
+  <td>基础档案已测，饮食目标待验</td>
+</tr>
+<tr>
+  <td>A10</td>
+  <td>对无效图片开始识别，随后改用有两项数值的图片</td>
+  <td>失败提示用户可理解，能重新选择。若漏项，可在保存前发现并退出，就医资料计数不增加</td>
+  <td>失败和漏项已复现</td>
+</tr>
+<tr>
+  <td>A11</td>
+  <td>用一项合成报告完成核对、提交、重开列表与附件</td>
+  <td>仅新增一份报告、一项体重和一个附件，B 无此记录</td>
+  <td>A 已测，跨成员附件待验</td>
+</tr>
+<tr>
+  <td>A12</td>
+  <td>清空机构或结果后提交，恢复后连点两次提交并模拟超时</td>
+  <td>无效输入先被拦截。重试后只有一份业务记录和一组附件</td>
+  <td>待验</td>
+</tr>
+<tr>
+  <td>A13</td>
+  <td>检查两类报告搜索提示，按机构搜索，再叠加有附件筛选</td>
+  <td>提示与资料类型一致。结果同时满足关键词和筛选条件</td>
+  <td>搜索提示已测，叠加筛选待验</td>
+</tr>
+<tr>
+  <td>A14</td>
+  <td>从报告详情进入咨询，移除后再添加并发送，随后重新生成</td>
+  <td>草稿不自动发送。回答明确原件只有体重，先前身高和计算值有独立来源</td>
+  <td>发送与来源区分已测，重新生成待验</td>
+</tr>
+<tr>
+  <td>A15</td>
+  <td>隐藏首页数据、切后台再返回，打开辅助功能大字号与减少动态效果</td>
+  <td>隐藏状态保持，分类不截断，卡片可阅读和操作，滚动定位无多余动画</td>
+  <td>待验</td>
+</tr>
+</tbody>
+</table></div>
+<p>验收边界包括真实设备拍摄、跨账号邀请、只读授权变化、后台切换时的隐私遮挡、附件超时恢复及真机滚动性能。这些场景仍需专项复测。模拟器中的单次成功不作为真机帧率或识别准确率结论。</p>
+</article>
+<article id="p2"><h1>02　咨询</h1>
+
+<p><strong>用户目标</strong>　在提问前知道为谁咨询、这次会用哪些资料。收到回答后能查证来源、继续追问或保存复查计划。回看长对话时，新的回复不会打断阅读。</p>
+<p>本页以 2026 年 12 月 26 日 iPhone 17 Pro 模拟器上的简体中文 Debug 版为基线。<strong>实测</strong>指实际操作及截图，<strong>实现</strong>指实现存在但未逐项手测，<strong>待验收</strong>指应满足的设计要求或尚未闭环的问题。截图使用虚构成员与测试数据，仅说明交互。Debug 中的语音和模型调参入口不作为正式版交付标准。</p>
+<h2>入口与退出路径</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+  <th>从哪里来</th>
+  <th>进入后首先看到什么</th>
+  <th>下一步与返回</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>顶部「咨询」</td>
+  <td>当前会话，或可选择的对话列表</td>
+  <td>左上角查历史，右上角新建。切到档案或服务后再回到咨询，保持当前会话</td>
+</tr>
+<tr>
+  <td>服务 → 健康咨询</td>
+  <td>咨询模块</td>
+  <td>保留原会话的咨询对象，不能因服务页切过成员就静默改绑</td>
+</tr>
+<tr>
+  <td>服务 → 报告解读</td>
+  <td>新会话中的「看报告」输入区</td>
+  <td>未绑定时先选成员，也可主动附文件。进入页面不触发模型</td>
+</tr>
+<tr>
+  <td>服务 → 体检方案</td>
+  <td>包含可修改问题的草稿</td>
+  <td>用户可补充、清空或发送。未发送不创建计划</td>
+</tr>
+<tr>
+  <td>档案 → 就医资料 → 体检报告详情 → 对话按钮</td>
+  <td>同一成员会话、带入的报告缩略卡和输入框</td>
+  <td>可预览、移除、补充问题或直接发送。左上角关闭后回到报告详情</td>
+</tr>
+<tr>
+  <td>咨询回答 → 安排复查</td>
+  <td>当前成员的复查列表或编辑表单</td>
+  <td>保存后关闭弹层，回到原回答。服务首页展示最近一项有效计划</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>实现</strong>　从报告进入时，仅复用同一成员的会话。已关联同一份资料时不重复追加。没有合适会话才创建新会话。现有历史可在模型不可用时浏览，不能因此丢弃用户选中的资料。</p>
+<h2>C01　咨询首页与新对话</h2>
+<table class="gallery">
+<thead>
+<tr>
+  <th>不结合档案的新会话</th>
+  <th>右上角会话菜单</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/freshChat.png" alt="新会话保留通用问题与咨询对象选择" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/contextMenu.png" alt="当前会话标题下的新建对话和知识库入口" /></td>
+</tr>
+</tbody>
+</table>
+<p><strong>实测</strong>　页面从上到下分为导航、消息时间线、快捷模式与输入区。顶部保留「档案　咨询　服务」文字标签，咨询选中时加粗，下面出现蓝色短线。进入聊天后左侧是历史，右侧是省略号菜单。全局设置仍从档案或服务进入。报告详情弹出的会话用关闭按钮替代顶部模块切换。</p>
+<p><strong>实现</strong></p>
+<ul>
+<li>顶部每个标签的点击区域至少为 44 × 44 pt，选中线为 18 × 3 pt，切换动画时长 0.18 秒。系统启用减弱动态效果时取消该动画。点已选中的标签不再推入新页面。</li>
+<li>右上角菜单将「新建对话」放在第一项，其次是「知识库」。创建期间阻止连点。成功后在当前容器切换会话，失败则保留原会话并显示可理解的失败原因。</li>
+<li>不结合档案时只显示通用问题，不显示成员指标和健康授权引导。绑定成员后可展示该成员的数据卡和建议问题。没有指标、未授权和加载失败应使用不同反馈，不把缺失值显示成零。</li>
+<li>点击推荐问题只填入可编辑草稿。点击发送前，用户可以核对问题里自动引用的身高、体重等资料。旧对话重开时不因视图刷新重新生成一组推荐问题。</li>
+</ul>
+<p><strong>待验收</strong>　快速左右滑动三个模块、点击当前标签、连续开关菜单各五次。顶部选中态与正文一致，历史按钮和右侧菜单均可用，没有多余的返回层级。大字号下重要按钮不被挤出屏幕。</p>
+<h2>C02　历史记录与咨询对象</h2>
+<table class="gallery">
+<thead>
+<tr>
+  <th>历史列表</th>
+  <th>只看 TestQA 的会话</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/historyFinal.png" alt="历史半屏列表，顶部搜索和成员筛选" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/filterFinal.png" alt="按成员过滤后的历史记录" /></td>
+</tr>
+</tbody>
+</table>
+<p><strong>实测</strong>　点击左上角打开历史面板。顶部是搜索框，其下横向排列「全部」、各成员及「不结合档案」。列表行显示标题、成员标签、时间和消息预览。点击整行回到目标会话。搜索和筛选只改变可见列表。</p>
+<p><strong>实现</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+  <th>区域</th>
+  <th>操作</th>
+  <th>数据与视觉规则</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>搜索</td>
+  <td>输入标题或最近一条消息预览中的词</td>
+  <td>去掉前后空格，忽略大小写，与成员筛选取交集。这里不承诺全文检索</td>
+</tr>
+<tr>
+  <td>管理</td>
+  <td>长按会话或侧滑</td>
+  <td>可编辑外观、置顶、取消置顶和删除。置顶状态有图标。当前实现允许完整侧滑删除</td>
+</tr>
+<tr>
+  <td>输入区的咨询对象</td>
+  <td>点「为某人咨询」或「不结合档案 · 选成员」</td>
+  <td>收起键盘并打开「为谁咨询」。当前项打勾，其他对象标注「新建对话」。可进入添加成员</td>
+</tr>
+<tr>
+  <td>切换对象</td>
+  <td>从甲切到乙，或改为不结合档案</td>
+  <td>新开独立会话，原会话消息、草稿和待发送资料留在原处。取消选择不改变当前会话</td>
+</tr>
+<tr>
+  <td>不结合档案</td>
+  <td>用户主动选择该项</td>
+  <td>仅使用本次会话和用户提交的内容，可检索公开信息，不检索成员档案和个人记忆</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>待验收</strong>　将无对话、筛选无结果和同步失败分开。分别呈现「新建对话」「清除筛选」「重试」。当前完整侧滑可直接删除，正式版建议增加二次确认或可撤销提示，避免误删。切换账号后立即清除旧成员标签、消息预览和待发送资料。</p>
+<h2>C03　输入区与三种咨询模式</h2>
+<p>快捷模式放在输入框上方，横向滚动。选中后原位置显示模式名称、相关操作和退出按钮，避免输入区上下跳动。资料已选时优先显示资料缩略卡。输入框下方左侧放附件入口和咨询对象，右侧固定发送或停止按钮。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+  <th>模式</th>
+  <th>输入提示</th>
+  <th>点击发送的预期行为</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>AI 诊室</td>
+  <td>描述哪里不舒服、持续多久</td>
+  <td>将症状描述和澄清诉求一同提交。对话中可按需追问</td>
+</tr>
+<tr>
+  <td>看报告</td>
+  <td>可添加报告图片或 PDF，说明想了解的指标</td>
+  <td>支持当前成员的档案资料或用户主动上传的文件。区分原始指标、历史资料与推算结果</td>
+</tr>
+<tr>
+  <td>查药品</td>
+  <td>输入药名或提供药盒上的信息</td>
+  <td>药名不清楚时先向用户核实。查看结果不应生成服药记录或新建用药计划</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>实现</strong>　文本框随输入增长，最小高度 52 pt，最大高度 160 pt，超过后在框内滚动。快捷模式分别使用蓝、青、靛色图标和文字。退出模式保留输入文本。模式选择本身不能触发发送。普通附件和档案引用分别设有五项上限，需按各自规则校验。上传或文本识别未完成时阻止过早发送。</p>
+<p><strong>待验收</strong>　粘贴长文本并连续切换键盘、附件菜单和三种模式。输入光标可见，最后一条消息不被遮挡。模式关闭后保留原文。选择附件后取消、移除单项、网络失败后重试均不产生重复消息。拒绝照片或相机权限后仍可纯文字提问。</p>
+<h2>C04　选报告、预览与发送</h2>
+<table class="gallery">
+<thead>
+<tr>
+  <th>从服务进入</th>
+  <th>已选成员但无资料</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/reportEntryNew.png" alt="等待用户选择成员或手动添加文件的看报告模式" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/noZero.png" alt="没有可解读资料时保留搜索与分类，加入预览不可用" /></td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li><strong>确认成员</strong>　无绑定时显示「选择成员档案」。已绑定时显示「从档案选择」。一个选择面板只处理一位成员的资料。</li>
+<li><strong>查找资料</strong>　面板顶部显示成员、搜索框和分类。按全部、病历、体检、医疗报告、用药筛选。无资料时显示「暂无可解读资料」，提示切换成员或上传。用药总数、已服和跳过均为零时，不生成可选的统计行。</li>
+<li><strong>加入预览</strong>　底部显示已选数与上限。零项不可提交。已在输入区的资料占用名额，勾选顺序决定预览顺序。超过五项时保留已有选择。加入预览后仍需用户主动发送。</li>
+<li><strong>核对并发送</strong>　缩略卡显示序号、类型和标题。点击卡片查看详情，点击关闭移除，多项可清空。只发报告卡时使用默认解读诉求。提交前复核成员与引用身份，跨成员、资料失效或无法读取时提示重新选择。</li>
+<li><strong>区分信息来源</strong>　报告原件、历史对话、成员档案和推算值分别标明。原件未列出的内容不能被填入报告测量结果。识别可能漏项，保留从卡片回看详情和原附件的路径。</li>
+</ol>
+<table class="gallery">
+<thead>
+<tr>
+  <th>带入会话的草稿</th>
+  <th>已发送的报告消息</th>
+  <th>复测后的来源说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/docChat.png" alt="报告进入同一成员会话，发送前可移除" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/docSent.png" alt="用户侧报告卡包含机构、时间和附件数" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/secondReport3.png" alt="本次可见体重与历史身高分开说明" /></td>
+</tr>
+</tbody>
+</table>
+<p><strong>实测</strong>　合成报告只有体重 61 kg，历史对话曾提到身高 170 cm。首次回答误将二者都归为本次测量。调整首次发送与重新生成时的提示后，再次发送同一份报告，回复明确本次资料未列身高，指出身高来自此前对话。这是单个样本的复测结果，不能保证其他报告不会混用来源。</p>
+<p><strong>待验收</strong>　换用包含缺项、不同日期、不同单位或两份报告数值冲突的样本，分别测试首次发送和重新生成。逐项核对来源和单位，检查未提供的数据是否被补写。识别漏项与报告解读混用来源应分别记录。</p>
+<h2>C05　消息时间线与回答卡片</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+  <th>展示阶段</th>
+  <th>页面结构与交互要求</th>
+  <th>异常或边界</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>点击发送</td>
+  <td>用户消息右对齐，文字采用蓝底，报告等资料在气泡内显示独立卡片。输入侧切换至停止按钮</td>
+  <td>连点不再发起第二轮。发送失败时区分未发出和回复中断</td>
+</tr>
+<tr>
+  <td>等待与流式输出</td>
+  <td>回答区先给出可见的进行中状态。新片段更新原回答，正文逐步显示。工具进度可收起</td>
+  <td>停止后结束加载，保留已收到的文本。未完成回答不出现复查成功提示</td>
+</tr>
+<tr>
+  <td>检索来源</td>
+  <td>同一提供方持续更新的来源列表合并展示。保留完整列表的数量、机构和链接</td>
+  <td>仅在后续列表包含全部旧链接时折叠旧列表，不吞掉其他提供方或独立来源</td>
+</tr>
+<tr>
+  <td>需要用户决定</td>
+  <td>成员选择、资料候选、工具授权等卡片显示选择内容和可操作按钮</td>
+  <td>授权和确认不能隐藏在折叠的过程里。用户未确认前不得按同意处理</td>
+</tr>
+<tr>
+  <td>健康图文</td>
+  <td>睡眠、步数、能量、营养、运动和结构化记录卡片显示时间、数值及单位</td>
+  <td>区分零值、无数据、未授权和失败。图表不可用时仍要能读懂关键信息</td>
+</tr>
+<tr>
+  <td>回答完成</td>
+  <td>来源、风险提示、正文与免责声明保持清晰层级，完成后再显示可用的追问和复查动作</td>
+  <td>不将提示文字当成下一轮用户问题。不在旧回答上堆叠相同操作</td>
+</tr>
+<tr>
+  <td>重开历史</td>
+  <td>读取已保存的消息，卡片布局和可用状态与完成时一致</td>
+  <td>不重发模型请求、不重复执行已确认动作，失效资料提供明确说明</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>实测</strong>　同一回答曾显示两组累积来源。修复后重开历史，界面只展示包含两条来源的完整分组。原始消息仍保留。代码回归检查包括 36 组卡片的生成中、完成、重开三个状态，共 108 帧。该检查验证尺寸和重开一致性，未覆盖每个第三方入口的业务结果。</p>
+<table class="gallery">
+<thead>
+<tr>
+  <th>来源分组</th>
+  <th>追问与复查入口</th>
+  <th>已保存复查计划</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/sourceFinal.png" alt="同一回答只保留包含全部链接的来源组" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/answerLinked.png" alt="完成后可点选追问或安排复查" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/chatSaved.png" alt="展示成员及已保存日期" /></td>
+</tr>
+</tbody>
+</table>
+<h2>C06　追问与复查闭环</h2>
+<p><strong>实现</strong>　仅最新、已完成且含有效正文的助手回答可显示后续操作。有错误、助手状态卡或中等及更高风险提示时，不展示这组快捷操作。低风险回答保留该入口。禁止让普通复查按钮遮挡更重要的风险提示。</p>
+<ul>
+<li><strong>追问</strong>　根据本轮卡片内容提供两条建议。点击后追加到当前会话草稿，保留原文，不自动发送。同一建议连续点两次，不在末尾重复追加。</li>
+<li><strong>安排复查</strong>　必须能解析当前会话绑定的成员。按钮直接写明成员名。打开新建表单后允许调整名称、日期、周期、科室和本机提醒。关闭未保存的表单不得生成成功回执。</li>
+<li><strong>保存与停用</strong>　保存成功后显示成员和日期。点击已保存状态进入该成员计划列表。拒绝系统通知仍允许保存。停用后取消本机提醒，回到服务页重新核对最近计划。</li>
+<li><strong>状态边界</strong>　本次登录会话只保留关联消息、成员和计划的标识。页面重建后按服务端有效计划核对回执。账号切换或会话移除时清理关联。跨进程核对计划应进入服务页，不承诺重启后仍恢复该条回答的回执。</li>
+</ul>
+<h2>C07　长对话、离线与恢复</h2>
+<p><strong>实现</strong>　优先显示本地最近 24 条持久化消息，再增量同步。向前或向后每次读取 32 条，单个历史窗口最多保留 160 条。最近三个会话可保留精简窗口，生成中的会话另行保护。界面窗口裁剪不删除原始历史。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+  <th>场景</th>
+  <th>验收操作与预期</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>首次进入</td>
+  <td>有本地记录时直接看到最近消息。首次定位前用户已开始浏览，不能强行跳至最新</td>
+</tr>
+<tr>
+  <td>翻阅历史</td>
+  <td>连续向上翻五页，再向下翻五页。新增历史后原有首个可见消息的位置保持稳定，分界处无重复和缺口</td>
+</tr>
+<tr>
+  <td>生成时上滑</td>
+  <td>收到新片段仍停在原阅读位置。点击下箭头后回到最新并恢复跟随。键盘展开或图文展开不能抢夺滚动位置</td>
+</tr>
+<tr>
+  <td>快速切换</td>
+  <td>甲正在生成，切到乙发送，再返回甲。片段、停止、重试与回执始终属于对应会话</td>
+</tr>
+<tr>
+  <td>网络中断</td>
+  <td>断网后允许读本地历史。恢复连接后增量对齐，已显示的消息不因重复确认出现两次。未完成消息有可理解的状态</td>
+</tr>
+<tr>
+  <td>强退与重开</td>
+  <td>在流式回答、上传或翻页时结束进程，再次打开。核对已持久化的最新文字、消息顺序和卡片状态，不能把中断标成完整回答</td>
+</tr>
+<tr>
+  <td>从详情返回</td>
+  <td>在历史中打开资料，再返回。保持先前阅读位置，不能因旧的滚动指令跳到末尾</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>验证边界</strong>　运行时回归已验证万条消息双向翻页、160 行窗口上限、回看时增量插入、账号隔离和中断落库。真实设备的长时间滚动、内存峰值和输入响应尚需单独测量。真机流畅度应以实机采样为准。</p>
+<h2>待验收清单与维护</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+  <th>优先级</th>
+  <th>可复现路径</th>
+  <th>通过条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>高</td>
+  <td>结束进程 → 打开档案 → 就医资料 → 体检报告详情 → 带入已存在的同成员会话</td>
+  <td>曾观察到标题和资料预览先出现、历史区域暂时留白。<a href="%E6%88%AA%E5%9B%BE/checkCold.png">后续冷启动复测已显示历史和待发资料</a>。用空历史、短历史、万条历史各重复冷启动，录制首条消息出现时间。有资料时无需发送或滚动就能显示历史</td>
+</tr>
+<tr>
+  <td>高</td>
+  <td>甲的报告预览中切至乙，再选择不结合档案并重开历史</td>
+  <td>任何阶段均不带入前一成员的资料。未绑定会话的回答不引用家庭健康数据</td>
+</tr>
+<tr>
+  <td>高</td>
+  <td>同一份合成报告多次解读、重新生成及更换历史上下文</td>
+  <td>未提供的身高不写成本次测量。内容来源可逐项核对</td>
+</tr>
+<tr>
+  <td>中</td>
+  <td>弱网、锁屏、后台恢复及切换成员时反复开关复查弹层</td>
+  <td>不出现重复计划、过期回执或错误成员，通知拒绝与保存失败有不同提示</td>
+</tr>
+<tr>
+  <td>中</td>
+  <td>最大字号、深色模式、VoiceOver 与减弱动态效果</td>
+  <td>朗读顺序符合视觉顺序。发送、停止、移除附件、来源展开及回到最新均有明确名称。风险等级不能只靠颜色区分</td>
+</tr>
+</tbody>
+</table></div>
+<p>维护时同步核对 <code>MainTabCoordinatorView</code>、<code>ChatView</code>、<code>ChatConversationListPage</code>、<code>ChatComposerContextTaskBar</code>、<code>ChatAskReportSheet</code>、<code>ChatConversationMessageRow</code>、<code>ChatMessageWindow</code> 和 <code>SendChatMessageUseCase</code>。变更咨询对象、资料引用或复查规则时，同时回归档案入口及服务入口。每次补证保留构建类型、设备、账号类别、复现步骤与实测日期，截图只使用脱敏或合成数据。</p>
+</article>
+<article id="p3"><h1>03　服务</h1>
+
+<p>服务页先回答“我在替谁管理、下次复查是什么时候”，再提供就医、用药和日常记录入口。用户从这里进入详情，完成一次操作后，应能回到原任务并看到结果。</p>
+<p>本文以 2026 年 12 月 26 日 iPhone 17 Pro 模拟器为基准。<strong>实测</strong>指在独立测试账号中实际操作过的路径，<strong>实现</strong>指代码或接口已有的行为，<strong>待验收</strong>指需要补测或补齐的体验。截图采用虚构成员和测试数据。</p>
+<h2>S01　服务首页</h2>
+<table class="gallery">
+<thead>
+<tr>
+  <th>有复查计划</th>
+  <th>下滑查看全部服务</th>
+  <th>停用全部计划后</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/cabinetBack.png" alt="TestQA 最近一次复查为 12 月 29 日" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/moreServices.png" alt="就医服务、用药管理、日常健康三个分组" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/endBack.png" alt="日程卡恢复安排下一次复查入口" /></td>
+</tr>
+</tbody>
+</table>
+<h3>页面结构</h3>
+<ul>
+<li><strong>顶栏</strong>保留档案、咨询、服务三个文字标签，服务选中时加粗并显示蓝色短线。左侧人物按钮用于切换成员，右侧齿轮进入设置。切到咨询后右侧交还给会话菜单。</li>
+<li><strong>日程卡</strong>使用蓝到深青的渐变背景、白色文字、24 pt 圆角和 20 pt 内边距。第一行显示日历图标、成员名、复查日程和右箭头。第二行突出项目名，第三行显示本地日期和频率。整卡进入复查列表。</li>
+<li><strong>服务区</strong>采用系统分组背景，四周 18 pt，组间 22 pt。分组标题加粗，卡片为双列等宽，间距 12 pt，圆角 19 pt，内边距 15 pt。每张卡依次排列彩色图标、标题和浅色辅助说明，点击空白也能进入。辅助功能大字号下改为单列，读屏合并卡内信息。</li>
+<li><strong>返回</strong>按动作类型处理。应用内详情保留原生返回，报告解读、体检方案、健康咨询直接切到咨询模块，点顶部“服务”可回来。医院检索由系统地图接手。返回服务时以当前成员重新核对日程。</li>
+</ul>
+<h3>日程卡和成员状态</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+  <th>条件</th>
+  <th>用户看到什么</th>
+  <th>操作与验收</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>未选成员或账号上下文尚未匹配</td>
+  <td>前往档案选择成员</td>
+  <td>保留四个就医入口，暂不展示个人用药、复查和日常健康服务。选定后再展示当前成员数据</td>
+</tr>
+<tr>
+  <td>首次加载</td>
+  <td>卡片内显示进度，其他入口仍可点</td>
+  <td>已有同成员日程时下拉刷新可先保留内容。切成员先清掉旧成员的可见信息</td>
+</tr>
+<tr>
+  <td>有计划</td>
+  <td>最早一次尚未过期的有效安排</td>
+  <td>卡片与进行中列表首项的日期相符。停用最早一条后展示下一条</td>
+</tr>
+<tr>
+  <td>无计划</td>
+  <td>安排下一次复查、添加日期和提醒</td>
+  <td>进入空列表后仍可新增</td>
+</tr>
+<tr>
+  <td>服务不可用</td>
+  <td>暂时无法同步、进入计划列表重试</td>
+  <td>允许下拉刷新。失败状态不能被当作无安排</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>实测</strong> 从咨询为 TestQA 保存 12 月 29 日复查后，服务页优先显示该条，原有次年 1 月 2 日计划仍在列表中。停用所有计划后恢复空日程卡。</p>
+<h2>S02　就医服务</h2>
+<table class="gallery">
+<thead>
+<tr>
+  <th>报告解读</th>
+  <th>体检方案</th>
+  <th>找医院</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/reportEntryNew.png" alt="报告解读进入看报告模式，输入区允许选择档案或附件" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/checkupEntry.png" alt="体检方案进入可编辑的咨询草稿" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/mapsSearch.png" alt="地图已收到医院搜索词，定位关闭" /></td>
+</tr>
+</tbody>
+</table>
+<div class="scroll"><table>
+<thead>
+<tr>
+  <th>入口与视觉</th>
+  <th>点击后的路径</th>
+  <th>完成与返回</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>报告解读，蓝色文档放大镜</td>
+  <td>切到咨询，新建会话并进入“看报告”。可选成员档案中的资料，也可上传图片或 PDF。未绑定时明确显示当前范围</td>
+  <td><strong>实测</strong> 入口停留在输入区，等待用户发送。选错资料可在发送前移除。要将报告保存到成员档案时走<a href="#p1">档案上传流程</a></td>
+</tr>
+<tr>
+  <td>体检方案，靛色清单</td>
+  <td>切到咨询，预填规划体检的说明。用户可以改写问题、核对成员或清空</td>
+  <td><strong>实测</strong> 新页面显示可编辑正文和发送按钮。进入页面不自动请求模型，不创建复查</td>
+</tr>
+<tr>
+  <td>找医院，青绿色医院图标</td>
+  <td>调起 Apple 地图并检索本地化关键词“医院”。只传搜索词，定位由地图向用户申请</td>
+  <td><strong>实测</strong> 拒绝定位仍打开地图搜索。未验证附近结果、导航或挂号。返回应用保留原成员</td>
+</tr>
+<tr>
+  <td>健康咨询，青色对话气泡</td>
+  <td>打开咨询模块，延续当前会话或显示会话列表。查看历史、绑定成员和新对话见<a href="#p2">咨询</a></td>
+  <td>保持现有草稿，不预填体检文案。新问题由用户主动发送</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>实现</strong> 报告与体检入口共用一次建会话操作，连续点按时忽略后续触发。新会话遵循用户的档案使用偏好。创建期间如用户切走或退出账号，迟到结果不得抢回前台。</p>
+<p><strong>待验收</strong> 建会话明显变慢时，在原卡内给出进行中反馈。失败后恢复入口并允许重试。地图不可打开时应保留服务页并说明如何手动搜索。检查切换到咨询后横滑返回、草稿恢复和键盘收起是否自然。</p>
+<h2>S03　用药管理</h2>
+<table class="gallery">
+<thead>
+<tr>
+  <th>今日用药</th>
+  <th>用药计划</th>
+  <th>手动添加</th>
+  <th>家庭药箱</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/medFinal.png" alt="无定时计划时仍可按需记录" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/medPlan.png" alt="服药计划的三种状态及添加入口" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/medEditor.png" alt="药品名称和可选关联药品" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/cabinetNew.png" alt="按人员及类别筛选药箱" /></td>
+</tr>
+</tbody>
+</table>
+<h3>今日用药</h3>
+<p><strong>实测</strong> 橙色药片卡进入后，顶栏显示成员，日期和一周日历位于记录区上方。没有定时计划时显示“当天没有定时用药计划”，仍保留按需用药的加号。</p>
+<p><strong>实现</strong> 选择日期后更新对应记录。待记录药品按预计时间分组，每组列出药名和计划剂量，点加号进入记录。当天有定时计划且全部完成时才出现完成卡。已记录内容单独呈现，用户可回看。</p>
+<p><strong>待验收</strong> 同一成员在无计划、有待记录、有部分记录、全部记录四种日期间来回切换。确认日期、记录和完成态始终一致。按需记录保存后不能把尚未处理的定时用药标成完成。保存失败须保留输入。</p>
+<h3>用药计划</h3>
+<p><strong>实测</strong> 紫色日历卡进入服药计划。顶端可切换进行中、未开始、已结束，右上角查看归档记录，底部固定手动添加与拍摄添加。没有计划时展示说明。进入手动添加后，药品名称必填，可关联已有药品，未填名称不能继续。</p>
+<p><strong>实现</strong> 手动录入按药品名称、规格、服用安排、确认页推进。规格允许跳过。已有药品从药箱选择。返回上一步继续编辑，最后确认后提交。</p>
+<p><strong>待验收</strong> 在测试账号中验证选择已有药品、修改时间、取消编辑、网络失败重试与新增后今日用药的联动。拍摄识别结果须由用户逐项核对。本轮未写入服药计划，未验证真实服药提醒。</p>
+<h3>家庭药箱</h3>
+<p><strong>实测</strong> 棕色药箱卡进入家庭药箱。成员范围与药品类别分两行，列表下方有拍摄添加和搜索。空药箱显示“暂无药品”。原生返回回到服务页面，当前成员保持不变。</p>
+<p><strong>实现</strong> 家庭模式支持家庭公共药品和个人归属，按成员、类别及搜索词筛选。通过加号手动录入或拍照识别后确认。保存或删除需同步父页面，避免重新进入仍看到旧库存。</p>
+<p><strong>待验收</strong> 公共药与个人药使用同名样本，检查筛选、库存、有效期及药品关联。搜索无结果时保留筛选条件和清空入口。只读成员不能写入。撤销拍照授权后仍可手动添加。</p>
+<h2>S04　复查计划</h2>
+<p>服务首卡和蓝色日历入口共用同一张列表。咨询中的“安排复查”按<strong>当前会话绑定成员</strong>打开复查列表与编辑表单。保存成功后，用户可以关闭列表返回咨询，看到成员名和已保存日期。跨入口查看同一成员时应得到同一条记录。</p>
+<table class="gallery">
+<thead>
+<tr>
+  <th>咨询发起</th>
+  <th>定期表单</th>
+  <th>单次已保存</th>
+  <th>通知被拒绝</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/linkRecheck.png" alt="咨询发起时带入 TestQA 和复查标题" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/regular.png" alt="周期单位、步进器、首次日期及两次预览" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/oneSaved.png" alt="单次计划保存且未开启本机提醒" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/denied.png" alt="拒绝通知后计划仍然存在" /></td>
+</tr>
+</tbody>
+</table>
+<h3>列表与表单</h3>
+<ol>
+<li><strong>复查列表</strong>采用居中标题和分组列表。成员名置于“进行中／已结束”分段控件上方。计划按下次日期升序排列，依次展示项目、日期、科室、频率、开始日期及可选备注。底部固定“添加复查计划”。下拉可刷新，加载失败提供重试入口。</li>
+<li><strong>新增复查</strong>从底部展开，左上取消，右上保存。先显示“为某成员添加”，再填项目和科室。默认单次，切换到定期后用步进器控制间隔，日期下方即时预览排期。提醒默认关闭。</li>
+<li><strong>保存</strong>期间显示“保存中”，禁用重复提交、取消和下滑关闭。服务端确认成功后再处理本机提醒，关闭表单并回到进行中。保存失败留在表单，保留内容并提示检查网络及成员权限。</li>
+<li><strong>停用</strong>点击红色操作后再次确认。成功后清除本机待发提醒，原计划移入已结束。取消时原计划不变，失败时保留进行中状态并允许重试。已结束计划区分已停用与已过期。</li>
+</ol>
+<div class="scroll"><table>
+<thead>
+<tr>
+  <th>字段</th>
+  <th>输入与业务规则</th>
+  <th>边界验收</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>项目、科室、备注</td>
+  <td>项目必填，最多 128 字。科室可空，最多 64 字。注意事项最多 50 字</td>
+  <td>项目仅空白时禁用保存。超限时就地说明限制，不清空输入</td>
+</tr>
+<tr>
+  <td>单次</td>
+  <td>日期从今天起可选。快捷项为 3 天、7 天、1 个月、3 个月、6 个月后</td>
+  <td>月份按日历月计算。单次日期过了当地当天才进入已结束</td>
+</tr>
+<tr>
+  <td>定期</td>
+  <td>选择天、周、月，间隔 1 至 99，默认每月一次。预览接下来两次日期</td>
+  <td>月末始终以首次日期为基准。1 月 31 日开始，平年 2 月 28 日，3 月恢复 31 日</td>
+</tr>
+<tr>
+  <td>本机提醒</td>
+  <td>当天或提前 1 至 30 天，当地时间上午 9 点。每条计划最多安排未来四次</td>
+  <td>错过提醒时间时不追发。无可用时刻仍保留计划。有后续安排时显示次数和末次日期</td>
+</tr>
+<tr>
+  <td>成员与重复提交</td>
+  <td>读取、创建、停用分别校验权限。相同内容重试复用请求编号，修改内容后生成新编号</td>
+  <td>弱网超时再点保存只能生成一条。错误的成员与计划组合不得返回他人数据</td>
+</tr>
+</tbody>
+</table></div>
+<h3>提醒与结果反馈</h3>
+<p><strong>实测</strong> 新增单次和每两月复查，拒绝通知后仍可查看。再从咨询创建三天后的单次复查，服务首页随之更新。三条计划逐一停用后，进行中为空，已结束仍可查。</p>
+<table class="gallery">
+<thead>
+<tr>
+  <th>保存回执</th>
+  <th>停用确认</th>
+  <th>进行中为空</th>
+  <th>已结束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/chatSaved.png" alt="咨询显示保存日期" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/stopA.png" alt="停用前再次确认" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/allStopped.png" alt="空列表保留新增入口" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/endedFinal.png" alt="三条测试计划均已停用" /></td>
+</tr>
+</tbody>
+</table>
+<p><strong>实现</strong> 计划保存在成员账号下，通知只在当前设备安排。拒绝权限后提示“通知权限未开启，计划仍可在列表查看”。排程失败时可在原计划点“设置本机提醒”重试。通知内容不带成员姓名、检查项目或备注。退出或更换账号清理本机待发复查通知。</p>
+<p><strong>待验收</strong> 真机验证允许通知、权限恢复后重设、四次排程到期、切时区及账号退出。另一设备停用后，本机重新加载列表时应撤销对应提醒。当前没有验证跨设备即时撤销和自动续排。建议在卡片上区分“已开启至某日”和“待设置”，避免将操作按钮误认为已启用。</p>
+<h2>S05　日常健康</h2>
+<table class="gallery">
+<thead>
+<tr>
+  <th>选择早餐</th>
+  <th>添加后回到饮食页</th>
+  <th>TestQA 运动页</th>
+  <th>切换到 Tester</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/nutritionAdd.png" alt="早餐可搜索并添加食物" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/foodDone.png" alt="早餐已记录 95 千卡" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/fitnessFinal.png" alt="TestQA 身材数据与早餐同步" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/fitOther.png" alt="Tester 未沿用上一成员的体重与饮食" /></td>
+</tr>
+</tbody>
+</table>
+<h3>饮食营养</h3>
+<p><strong>实测</strong> 绿色餐具卡进入饮食页。顶部查看日期与历史，中央圆环显示已食用、剩余和消耗，下方展示营养素进度与分餐记录。点击早餐右侧加号进入食物选择，搜索或从列表点加号。顶部计数变化，底部“完成”可点。保存后返回同一天的早餐。</p>
+<p>测试选择一份苹果，拒绝写入 Apple 健康后，应用内仍显示早餐 95 千卡、剩余 1,900 千卡。再次进入运动页，饮食卡显示 95 / 1,995 千卡。以上数值仅用于核对同一条测试记录。</p>
+<p><strong>待验收</strong> 取消选择不得新增记录。保存中阻止重复点按，失败保留所选食物和分量。检查相机、条形码、手动输入、历史和编辑记录后的汇总刷新。系统权限拒绝只影响对应能力，手动记录仍可用。</p>
+<h3>运动健康</h3>
+<p><strong>实测</strong> 粉色跑步图标进入运动页。左上角切换成员，未绑定时显示“连接苹果健康”，可选择去绑定或暂不。身材管理占整行，睡眠、饮食、步数、运动、热量和站立等信息分两列排列。无数据时显示占位，不把未测量写成数值零。</p>
+<p>TestQA 显示体重 61 kg、BMI 21.1、身高 170 cm 和早餐记录。切换到 Tester 后，身体指标为空，饮食摄入恢复为该成员的数据。切回 TestQA 后原值恢复。</p>
+<p><strong>实现</strong> 身材数据优先读取当前成员档案，缺项才读取同一成员营养目标中的当前值。身高和体重齐备才计算 BMI。档案和营养数据并行获取，切换成员时隐藏旧内容，丢弃迟到的旧响应。加载失败提供重试。</p>
+<p><strong>待验收</strong> 慢网下连续切换三次成员，确保卡片、成员名和单位同步。核对未授权、部分授权、取消绑定后的空状态。检查长数字与大字号时的折行，确保数值与单位始终成组。</p>
+<h2>回归与维护</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+  <th>优先级</th>
+  <th>每次改动后应复测的路径</th>
+  <th>通过条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>P0</td>
+  <td>甲成员创建复查 → 乙成员查看 → 切回甲 → 停用</td>
+  <td>计划、回执、日程卡均归属正确，乙看不到甲的内容</td>
+</tr>
+<tr>
+  <td>P0</td>
+  <td>通知拒绝、断网重试、重复提交、只读成员写入</td>
+  <td>已保存计划不丢失，重试不重复，越权写入失败</td>
+</tr>
+<tr>
+  <td>P0</td>
+  <td>服务发起报告解读或体检方案 → 未发送即离开</td>
+  <td>无自动发问、无自动归档、无自动创建复查</td>
+</tr>
+<tr>
+  <td>P1</td>
+  <td>十个入口分别进入并返回，检查首屏、长列表与键盘</td>
+  <td>不误跳模块，不覆盖其他草稿。返回后保留成员和可恢复的浏览位置</td>
+</tr>
+<tr>
+  <td>P1</td>
+  <td>深色模式、辅助功能字号、读屏、弱网下滚动刷新</td>
+  <td>文字清晰可读，操作有名称和状态，只有正在等待的区域显示进度</td>
+</tr>
+</tbody>
+</table></div>
+<p>维护时以 <code>CareServicesView.swift</code>、<code>RecheckPlanList.swift</code>、<code>RecheckSchedule.swift</code>、<code>RecheckPlan.swift</code> 及 SparkService 的 <code>docs/member-care.md</code> 对照入口、日期、权限和重试规则。涉及成员范围、提醒时刻、入口跳转的修改，应同步更新本页截图、对应验收用例与联动模块说明。</p>
+</article>
+<article id="p4"><h1>04　视觉与交互</h1>
+
+<p>用户在记录、提问和查看日程之间切换时，保持三个一级标签的位置稳定。用人物、消息和日程分别呈现三个页面的重点。以下尺寸按 SwiftUI 逻辑点记录，截图用于检查比例与状态。</p>
+<h2>顶栏和导航</h2>
+<table class="gallery">
+<thead>
+<tr>
+  <th>档案</th>
+  <th>咨询会话</th>
+  <th>服务</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/finalInstalled.png" alt="成员入口、文字标签及齿轮" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/contextMenu.png" alt="会话菜单中的新建对话、知识库和模型参数" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/memberHeader.png" alt="服务页左上角切换家庭成员" /></td>
+</tr>
+</tbody>
+</table>
+<div class="scroll"><table>
+<thead>
+<tr>
+  <th>位置</th>
+  <th>设计规则</th>
+  <th>验收动作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>中部标签</td>
+  <td>固定顺序「档案　咨询　服务」。选中项使用系统 headline 与 heavy 字重，底部蓝色胶囊线为 18 × 3 pt，距底 3 pt。未选中使用 medium 和次级文字色</td>
+  <td>从左到右连续点击，再水平滑回。文字中心不随选中项变化，重复点击当前页不重建也不跳详情</td>
+</tr>
+<tr>
+  <td>点击与滑动</td>
+  <td>原生分页承载一级页面，标签理想总宽 202 pt，每项点击范围至少 44 × 44 pt。短线动画 0.18 秒，打开减弱动态效果后取消该动画</td>
+  <td>拖到一半取消，标签、页面和按钮保持一致。滚动列表不误触横向切换</td>
+</tr>
+<tr>
+  <td>档案两侧</td>
+  <td>左侧家庭成员管理，右侧设置。成员条位于下一行，形象只用于辨识</td>
+  <td>切换成员后显示对应信息，无需离开当前页。设置返回保留成员</td>
+</tr>
+<tr>
+  <td>咨询两侧</td>
+  <td>进入会话时左侧为历史，右侧为省略号。列表态的左侧为知识库入口。弹出的独立会话可用关闭按钮回到资料</td>
+  <td>会话中不出现全局齿轮。新建、模型等操作归入会话菜单。不要将模型调试信息作为正式版主要操作</td>
+</tr>
+<tr>
+  <td>服务两侧</td>
+  <td>左侧人物按钮选择成员，右侧设置。日程卡首行再次写明成员名</td>
+  <td>打开家庭药箱再返回，继续显示服务。医院搜索交给系统地图</td>
+</tr>
+<tr>
+  <td>详情页</td>
+  <td>标准返回或关闭按钮置左，标题居中，保存或完成置右或固定在底部。一次只突出一个主操作</td>
+  <td>查看详情后返回，原有筛选和选中成员不变。表单取消不触发数据提交</td>
+</tr>
+</tbody>
+</table></div>
+<h2>视觉层次</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+  <th>级别</th>
+  <th>具体表达</th>
+  <th>避免的混淆</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>页面</td>
+  <td>档案用蓝色天空渐变托起人物和任务，咨询用系统背景保证长文阅读，服务用分组背景分隔工具</td>
+  <td>三页切换时不改变一级标题基线。详情页不叠第二排一级标签</td>
+</tr>
+<tr>
+  <td>主操作</td>
+  <td>档案上传、发送、确认保存只在当前步骤满足条件时突出。按钮有文字或读屏标签</td>
+  <td>待选成员、空表单、上传中分别说明为何不可用。红色用于停用或错误，不能作为唯一提示</td>
+</tr>
+<tr>
+  <td>数据</td>
+  <td>数值与单位成组，成员和日期靠近数值。原件、识别项和 AI 解释可分别打开核对</td>
+  <td>区分零值、未记录、无权读取和同步失败。不能给缺项自动填一个看似可信的数字</td>
+</tr>
+<tr>
+  <td>列表</td>
+  <td>成员条和分类对应不同范围。档案抽屉分类随内容上移固定，双列卡片间距 12 pt。服务一级分组间距 22 pt</td>
+  <td>切换成员不应出现上一人的数据。长文字换行，不用过小字号填满卡片</td>
+</tr>
+<tr>
+  <td>消息</td>
+  <td>用户消息右对齐，回答左对齐。长文按段落、列表、引用和安全提示分层，来源标题显示数量</td>
+  <td>同一检索的累计快照只显示完整的一组。保留不同来源、风险提示及需要用户决定的操作</td>
+</tr>
+<tr>
+  <td>底部</td>
+  <td>咨询输入区与资料预览贴合键盘，编辑表单的保存和列表的新增操作避开底部安全区</td>
+  <td>键盘出现后仍能滚到最后一项，不能盖住错误信息或发送状态</td>
+</tr>
+</tbody>
+</table></div>
+<h2>设置、成员与弹层</h2>
+<table class="gallery">
+<thead>
+<tr>
+  <th>进入设置</th>
+  <th>档案管理</th>
+  <th>咨询历史</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/settings.png" alt="账号、AI 场景、通用及设备" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/memberGrid.png" alt="详情、档案设置、邀请和隐藏" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/historyFinal.png" alt="会话列表按成员筛选" /></td>
+</tr>
+</tbody>
+</table>
+<p><strong>实测</strong>　设置页显示账号管理、AI 场景配置、通用和我的设备。档案中的「健康档案设置」针对成员。咨询的「模型参数」针对对话。三者应在各自的上下文中出现。</p>
+<p><strong>设计验收</strong>　可取消的操作优先使用原生菜单或 Sheet。涉及授权、成员绑定、停用时明确影响对象。用户拒绝权限后保留已经完成的工作，并提供当前可执行的下一步。正在保存时禁止重复点击，失败时保留输入。弹层关闭后将焦点交还触发控件。</p>
+<h2>深色外观</h2>
+<table class="gallery">
+<thead>
+<tr>
+  <th>档案</th>
+  <th>咨询</th>
+  <th>服务</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/archiveDark.png" alt="深色背景下的形象与任务入口" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/chatDark.png" alt="深色长文与追问操作" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/serviceDark.png" alt="深色日程卡和工具入口" /></td>
+</tr>
+</tbody>
+</table>
+<p><strong>实测</strong>　三页都可随系统切换深色外观。卡片、正文和背景分别使用不同层级。重点检查蓝色行动文字在深色渐变上的辨识度、灰色辅助信息和模型按钮。当前截图只能证明展示状态，仍需在高对比度和实体屏幕上检查。</p>
+<h2>辅助功能大字号</h2>
+<table class="gallery">
+<thead>
+<tr>
+  <th>档案</th>
+  <th>咨询</th>
+  <th>服务</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/archiveLarge.png" alt="人物位于任务上方并保持完整" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/chatLarge.png" alt="长文换行与底部输入" /></td>
+  <td><img loading="lazy" decoding="async" src="%E6%88%AA%E5%9B%BE/serviceLarge.png" alt="工具切换为纵向单列" /></td>
+</tr>
+</tbody>
+</table>
+<p><strong>实测</strong>　系统字号调至 accessibility-medium 后，档案改为上下排列。修正形象额外缩放后，头部不再被成员条裁切。服务工具改为单列，咨询正文放大并换行。复测结束后已恢复标准字号和浅色外观。</p>
+<p><strong>待验收</strong>　最大字号、横屏、窄屏、VoiceOver、增加对比度和减弱动态效果应单独测试。顶部标签当前限制至 xxLarge，需检查是否仍可清晰阅读。按标题、成员、主要操作、内容和固定底栏的顺序读屏，选中态要能听到，按钮不能只读出图标文件名。</p>
+</article>
+<article id="p5"><h1>05　验收和维护</h1>
+
+<h2>本轮基线</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+  <th>对象</th>
+  <th>已验证</th>
+  <th>边界</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>iOS</td>
+  <td>iPhone 17 Pro 独立模拟器，iOS 27.3，简体中文，Debug。使用 TestQA 与 Tester 两个虚构成员。已验证标准字号、辅助字号样本和深色外观</td>
+  <td>未测实体设备帧率、最大字号和完整读屏流程。本次没有提交商店审核</td>
+</tr>
+<tr>
+  <td>服务端</td>
+  <td>20261226_210039。健康与旅行两站复测均返回 200，复查接口未登录访问返回 401。四个迁移均已执行，迁移检查通过</td>
+  <td>切换时曾短暂返回 502。在线安装构建工具失败后复用已核对依赖一致的镜像构建，仍需单独处理常规构建链路</td>
+</tr>
+<tr>
+  <td>数据</td>
+  <td>备份在迁移前完成并验证。三条测试复查均已停用。保留测试账号、合成报告、咨询和饮食记录用于回查</td>
+  <td>未触发真实到期通知、真实用药打卡或购买。定位、通知和健康数据写入均走拒绝分支</td>
+</tr>
+<tr>
+  <td>自动化</td>
+  <td>成员健康与聊天上下文 15 项测试通过。三个时区各 7 项排期测试通过。聊天运行时 9 组通过。36 组卡片各有流式、完成、重开三帧</td>
+  <td>108 帧用于检查布局和重开一致性。模拟器内实际发送仅覆盖代表性消息，未逐一手动触发每种工具</td>
+</tr>
+</tbody>
+</table></div>
+<h2>跨模块验收矩阵</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+  <th>编号</th>
+  <th>操作</th>
+  <th>通过条件</th>
+  <th>本轮结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>T01</td>
+  <td>快速切三个模块，再进设置或历史并返回</td>
+  <td>顶栏状态与页面一致，无额外详情压栈</td>
+  <td>基本路径已跑，快速反向拖动待压力测试</td>
+</tr>
+<tr>
+  <td>T02</td>
+  <td>给甲录入指标，切乙，再回甲，重启</td>
+  <td>乙不显示甲的数据，甲的数据保留，未填生日保持为空</td>
+  <td>两位成员切换及确认后生日回读已验证</td>
+</tr>
+<tr>
+  <td>T03</td>
+  <td>输入合成报告，核对、保存、重开，带入咨询</td>
+  <td>对象、项目数、单位、附件对应同一份记录</td>
+  <td>单项通过，多项识别有遗漏，见下方</td>
+</tr>
+<tr>
+  <td>T04</td>
+  <td>先在历史提及身高，再仅发送含体重的报告</td>
+  <td>回答应指出本次资料仅有体重，引用旧身高须标明来源</td>
+  <td>修改后同一会话复测符合要求，其他模型与多份资料待验证</td>
+</tr>
+<tr>
+  <td>T05</td>
+  <td>不结合档案提问，再切到已绑定成员的会话</td>
+  <td>无档案入口无成员指标，绑定后对象明确，历史筛选正确</td>
+  <td>已实测。服务端拒绝无档案模式中的健康资料引用</td>
+</tr>
+<tr>
+  <td>T06</td>
+  <td>在聊天创建复查，拒绝通知，从服务查看并停用</td>
+  <td>显示相同成员及日期，通知失败不阻止保存，停用后退出进行中</td>
+  <td>已实测，设备真实提醒仍待验</td>
+</tr>
+<tr>
+  <td>T07</td>
+  <td>无用药计划时查看今日用药、报告候选、家庭药箱</td>
+  <td>不显示全部完成，不出现 0/0 候选，药箱返回服务页</td>
+  <td>已实测</td>
+</tr>
+<tr>
+  <td>T08</td>
+  <td>记录早餐，拒绝健康权限，进入运动健康后换人</td>
+  <td>应用内保存成功，饮食和身材数据按人切换</td>
+  <td>已实测</td>
+</tr>
+<tr>
+  <td>T09</td>
+  <td>在万条记录中双向翻页，浏览旧消息时追加回复</td>
+  <td>记录顺序稳定，窗口上限 160 行，阅读位置不被推到底部</td>
+  <td>运行时测试通过，真机滚动性能待测</td>
+</tr>
+<tr>
+  <td>T10</td>
+  <td>弱网、断网恢复、切账号与重新登录</td>
+  <td>旧账号迟到响应不得出现在新账号，重试只产生一次提交</td>
+  <td>事务隔离、ACK 竞争和中断恢复有自动化覆盖，弱网端到端待测</td>
+</tr>
+</tbody>
+</table></div>
+<h2>未关闭的问题</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+  <th>优先级</th>
+  <th>触发与影响</th>
+  <th>下一次通过标准</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>高</td>
+  <td>两项合成体检单只提取到体重，身高缺失。核对提示已增加，尚不能自动发现漏项</td>
+  <td>用同样的双项样本及多页样本逐项比对。识别缺项需明确提示核对，不猜测或自动写入未核实的值</td>
+</tr>
+<tr>
+  <td>高</td>
+  <td>历史身高被误归为本次报告测量。调整引用要求后一次复测通过</td>
+  <td>用不同成员、不同日期和多份资料重复验证，分别检查首次回答、重新生成和离线恢复后的来源。提示词不能保证所有回答都正确</td>
+</tr>
+<tr>
+  <td>高</td>
+  <td>冷启动从报告打开咨询曾出现标题和资料已就绪、历史区域仍空白。<a href="%E6%88%AA%E5%9B%BE/againDoc2.png">后续重开</a>和<a href="%E6%88%AA%E5%9B%BE/checkCold.png">冷启动复测</a>未稳定复现</td>
+  <td>对短历史和万条历史分别重复进入，记录首屏出现时间。等待时有加载反馈，完成后无需发送或滚动即可读到历史</td>
+</tr>
+<tr>
+  <td>中</td>
+  <td>首次授权、无设备权限和受限账号的组合较多</td>
+  <td>逐项验证只读成员、邀请失效、通知已允许、真机相机和健康写入，核对撤销与切换后的界面</td>
+</tr>
+<tr>
+  <td>中</td>
+  <td>发布切换短暂中断，常规在线构建依赖未恢复</td>
+  <td>在预发布环境验证干净构建和服务就绪后再切流量，保留上一版本回退路径</td>
+</tr>
+</tbody>
+</table></div>
+<h2>客户端与接口对应</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+  <th>场景</th>
+  <th>代码和契约</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>导航与成员范围</td>
+  <td><code>MainTabCoordinatorView</code> 与 <code>CareModuleHeader</code> 控制三个一级模块。档案及服务跟随当前成员，已存在的咨询使用会话绑定关系</td>
+</tr>
+<tr>
+  <td>生日与基础指标</td>
+  <td>成员更新只写已确认的生日。指标走 <code>PATCH /api/v1/medical/members/{member_id}/metrics/</code>，只传本次修改项。体重、身高和睡眠使用不同字段，零小时不等同于未填</td>
+</tr>
+<tr>
+  <td>引用资料与聊天</td>
+  <td><code>ChatDeliveryController</code> 校验资料与会话成员，<code>SendChatMessageUseCase</code> 处理发送和重新生成。服务端运行请求支持 <code>run_options.use_profile</code>。关闭时不得混入历史或档案</td>
+</tr>
+<tr>
+  <td>时间线与存储</td>
+  <td><code>ChatTimelineController</code> 先读本地窗口再补同步，<code>ChatStateStore</code> 管理当前会话草稿和状态。迁移涉及聊天历史游标、清空边界和同步顺序</td>
+</tr>
+<tr>
+  <td>复查</td>
+  <td><code>RecheckPlanList</code> 与 <code>RecheckPlan</code> 对应成员下的 <code>recheck-plans/</code>。GET 读取，POST 创建，PATCH 停用。重试沿用同一请求编号。服务器保存计划，设备单独调度提醒</td>
+</tr>
+<tr>
+  <td>详细接口</td>
+  <td>SparkService 仓库的 <code>docs/member-care.md</code> 维护字段、权限和冲突处理。迁移为 <code>chat_sync.0018–0020</code> 与 <code>medical.0025</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2>后续维护</h2>
+<ol>
+<li>页面变化时先更新对应模块 Markdown 中的入口、成员范围、主要操作、失败与返回路径。若影响多个模块，同时修改总览中的完整路径及本页用例。</li>
+<li>截图仅使用独立测试账号和合成资料。保留同一业务步骤的稳定文件名。旧问题图标记为修复前，当前页面用新图。不要把真实身份、报告、设备标识或授权密钥带进仓库。</li>
+<li>在 SparkClient 根目录执行 <code>python3 scripts/build_care_docs.py</code> 重新生成阅读版，依赖 Python 3 和 Mistune 3。脚本会检查相对路径并阻止缺图发布。用浏览器打开 <code>图文需求.html</code>，复核搜索、章节切换、原图和窄屏。</li>
+<li>测试可从 <code>scripts/care-tests/test-schedule.sh</code>、<code>scripts/chat-refactor/test-runtime.sh</code> 和 <code>scripts/chat-refactor/test-cards.sh</code> 进入。记录设备、版本、测试数据、操作、预期、实际和复测日期。通过的用例再更新状态。</li>
+</ol>
+</article><footer></footer></main></div>
+<dialog aria-label="截图查看器"><img alt=""><section><button id="prev" aria-label="上一张">←</button><span id="legend"></span><button id="next" aria-label="下一张">→</button><button id="close">关闭</button></section></dialog>
+<script>
+const one=s=>document.querySelector(s), all=s=>Array.from(document.querySelectorAll(s));
+const pages=all('article'), tabs=all('nav a'), q=one('#query'), res=one('#results'), modal=one('dialog');
+all('.scroll table').forEach(t=>{
+ const headers=[...t.querySelectorAll('th')].map(th=>th.textContent);
+ for(let row of t.querySelectorAll('tbody tr'))[...row.cells].forEach((td,i)=>td.dataset.label=headers[i]||'')
+});
+const sections=[], images=all('article img');
+function jump(name,text){let a=document.createElement('a');a.href='#'+name;a.textContent=text;return a}
+pages.forEach((page,i)=>{
+ let group;[...page.children].forEach((el,j)=>{
+ if(/^H[12]$/.test(el.tagName)){el.id=page.id+'-'+j;group={id:el.id,text:el.innerText||el.textContent,body:'',page:i};sections.push(group)}
+ if(group)group.body+=el.textContent.toLowerCase()+' '+[...el.querySelectorAll('img')].map(img=>img.alt).join(' ')
+ })
+})
+function openPage(){
+ const h=location.hash.slice(1), target=document.getElementById(h), page=target?.closest('article')||pages[0], idx=pages.indexOf(page);
+ pages.forEach((p,i)=>{p.hidden=i!==idx;tabs[i].classList.toggle('active',i===idx);if(i===idx)tabs[i].setAttribute('aria-current','page');else tabs[i].removeAttribute('aria-current')});
+ one('#toc').replaceChildren(...[...page.querySelectorAll('h2')].map(x=>jump(x.id,x.textContent)));
+ one('#where').textContent=idx===0?'iPhone 17 Pro　 /　 64 张实测截图':'晓乐健康　 /　 '+tabs[idx].textContent.slice(2);
+ document.title=page.querySelector('h1').textContent+' · 晓乐健康';
+ one('footer').replaceChildren(jump(page.id,'↑ 回到本章开头'),jump(pages[(idx+1)%pages.length].id,idx===pages.length-1?'返回总览 →':tabs[idx+1].textContent.slice(2)+' →'));
+ if(target && target!==page)target.scrollIntoView();else window.scrollTo(0,0);
+ if(innerWidth<=960){
+ const nav=one('nav');nav.scrollLeft=tabs[idx].offsetLeft-nav.clientWidth/2+tabs[idx].offsetWidth/2
+ }
+ res.replaceChildren();q.value='';
+}
+q.oninput=()=>{res.replaceChildren();let v=q.value.trim().toLowerCase();if(!v)return;
+ for(let s of sections.filter(s=>s.body.includes(v)))res.append(jump(s.id,tabs[s.page].textContent.slice(2)+'  /  '+s.text));
+ if(!res.children.length){let span=document.createElement('span');span.textContent='没有找到匹配的内容';res.append(span)}};
+q.onfocus=()=>q.oninput();q.onkeydown=e=>{if(e.key==='Enter')res.querySelector('a')?.click();if(e.key==='Escape'){q.value='';res.replaceChildren()}};
+document.addEventListener('click',e=>{if(!e.target.closest('.search')||e.target.closest('#results a'))res.replaceChildren();if(e.target.closest('a')?.hash===location.hash&&location.hash)openPage()});
+let current=0,group=[];
+function show(img){group=[...img.closest('article').querySelectorAll('img')];current=group.indexOf(img);modal.classList.remove('zoom');one('dialog img').src=img.src;one('dialog img').alt=img.alt;one('#legend').textContent=(current+1)+' / '+group.length+'　'+img.alt;if(!modal.open)modal.showModal();modal.scrollTo(0,0)}
+images.forEach(img=>{img.tabIndex=0;img.setAttribute('role','button');img.onclick=()=>show(img);img.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(img)}}});
+one('#prev').onclick=()=>show(group[(current+group.length-1)%group.length]);one('#next').onclick=()=>show(group[(current+1)%group.length]);
+one('#close').onclick=()=>modal.close();one('dialog img').onclick=()=>modal.classList.toggle('zoom');
+modal.onkeydown=e=>{if(e.key==='ArrowLeft')one('#prev').click();if(e.key==='ArrowRight')one('#next').click()};
+addEventListener('beforeprint',()=>images.forEach(x=>x.loading='eager'));addEventListener('hashchange',openPage);openPage()
+</script></body></html>

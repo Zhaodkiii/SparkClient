@@ -6,6 +6,8 @@ import Combine
 @MainActor
 final class ChatStateStore: ObservableObject {
     let timeline = ChatTimelineStore()
+    // Keep only identifiers for the last follow-up per conversation in this session.
+    var recheckLinks: [UUID: (message: UUID, member: Int, plan: Int)] = [:]
 
     // MARK: - 会话列表 状态
     /// 所有聊天会话列表数据（对外只读）
@@ -94,6 +96,7 @@ final class ChatStateStore: ObservableObject {
     private func evict(_ id: UUID) {
         discardRun(for: id)
         timeline.remove(id)
+        recheckLinks[id] = nil
         newlyCreatedThreadMarkers[id] = nil
         for attachment in composerDrafts[id]?.attachments ?? [] {
             composerAttachmentUploadProgress[attachment.id] = nil
@@ -191,6 +194,10 @@ final class ChatStateStore: ObservableObject {
 
     // MARK: - 输入框草稿 文本管理
     /// 设置指定会话输入框草稿文本
+    func setConsultationMode(_ mode: ChatConsultationMode?, for threadID: UUID) {
+        updateComposerDraft(for: threadID) { $0.consultationMode = mode }
+    }
+
     func setDraft(_ text: String, for threadID: UUID?) {
         updateComposerDraft(for: threadID) { draft in
             draft.text = text
@@ -230,6 +237,7 @@ final class ChatStateStore: ObservableObject {
 
         // 重置草稿基础内容与弹窗状态
         updateComposerDraft(for: threadID) { draft in
+            draft.consultationMode = nil
             draft.text = ""
             draft.attachments = []
             // 按需清空健康资料引用
@@ -438,6 +446,7 @@ final class ChatStateStore: ObservableObject {
     /// 设置消息发送中状态
     func consumeDraft(for thread: UUID) {
         updateComposerDraft(for: thread) {
+            $0.consultationMode = nil
             $0.text = ""
             $0.attachments = []
             $0.pendingHealthResourceRefs = []
@@ -454,6 +463,7 @@ final class ChatStateStore: ObservableObject {
 
     func restoreUnsent(_ original: ChatComposerDraft, for thread: UUID) {
         updateComposerDraft(for: thread) { next in
+            if next.consultationMode == nil { next.consultationMode = original.consultationMode }
             next.text = [original.text, next.text].filter { !$0.isEmpty }.joined(separator: "\n")
             next.attachments = original.attachments + next.attachments
             next.pendingHealthResourceRefs = original.pendingHealthResourceRefs + next.pendingHealthResourceRefs
@@ -525,6 +535,7 @@ final class ChatStateStore: ObservableObject {
     func resetForSessionSwitch() {
         threadItems = []
         timeline.reset()
+        recheckLinks.removeAll()
         selectedThreadID = nil
         isLoading = false
         sessionEpoch = UUID()

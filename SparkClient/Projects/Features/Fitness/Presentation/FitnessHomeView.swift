@@ -4,7 +4,7 @@ import UIKit
 /// 运动健康 Tab 根视图：健康仪表盘。
 ///
 /// 数据来源：
-/// - 身材管理（体重/BMI）来自用户健康档案（营养目标）；
+/// - 身材管理（体重/身高/BMI）优先读取当前成员的健康档案；
 /// - 睡眠/步数/运动/热量/站立/锻炼时长/血氧/心率来自苹果健康（HealthKit）；
 /// - 饮食记录来自营养模块当日数据；
 /// - 血糖/血压为后续设备接入预留占位。
@@ -53,13 +53,8 @@ struct FitnessHomeView: View {
         .refreshable {
             await viewModel.reload(memberID: resolvedMemberID)
         }
-        .task {
+        .task(id: resolvedMemberID) {
             await viewModel.loadIfNeeded(memberID: resolvedMemberID)
-        }
-        .onChange(of: memberContextStore.context.selectedMemberID) { _, newValue in
-            Task {
-                await viewModel.reload(memberID: newValue ?? memberContextStore.context.selectedMember?.id)
-            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .nutritionMealRecordDidSave)) { _ in
             Task { await viewModel.reload(memberID: resolvedMemberID) }
@@ -73,7 +68,7 @@ struct FitnessHomeView: View {
 
     @ViewBuilder
     private var stateSection: some View {
-        switch viewModel.loadState {
+        switch viewModel.state(for: resolvedMemberID) {
         case .idle, .loading:
             FitnessLoadingStateView()
         case .error(let message):
@@ -130,10 +125,14 @@ struct FitnessHomeView: View {
                     value: body.bmi.map { String(format: "%.1f", $0) },
                     unit: "BMI"
                 )
-                metricValue(
-                    value: body.bodyFatPercent.map { String(format: "%.1f", $0) },
-                    unit: L10n.text("fitness.card.weight.body_fat", fallback: "体脂率")
-                )
+                if let height = body.heightCm, body.bodyFatPercent == nil {
+                    metricValue(value: String(format: "%.1f", height), unit: "cm")
+                } else {
+                    metricValue(
+                        value: body.bodyFatPercent.map { String(format: "%.1f", $0) },
+                        unit: L10n.text("fitness.card.weight.body_fat", fallback: "体脂率")
+                    )
+                }
             }
         }
         .padding(16)
@@ -263,7 +262,7 @@ struct FitnessHomeView: View {
     // MARK: - 辅助
 
     private var currentDashboard: FitnessDashboard? {
-        if case .content(let dashboard) = viewModel.loadState {
+        if case .content(let dashboard) = viewModel.state(for: resolvedMemberID) {
             return dashboard
         }
         return nil

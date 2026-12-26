@@ -32,10 +32,9 @@ struct MainTabCoordinatorView: View {
     let guideHomeDestinationBuilder: ChatGuideHomeDestinationBuilder
 
     @ObservedObject private var homeStylePreferenceStore = HomeStylePreferenceStore.shared
-    @ObservedObject private var homeSectionPreferenceStore = HomeSectionPreferenceStore.shared
-    @State private var showsChatNoModelAlert = false
-    @State private var showsChatAPIKeysSettingsSheet = false
-    @State private var homeSafeAreaRefreshRevision = 0
+
+    @State private var consultationID: UUID?
+    @Environment(\.colorScheme) private var colorScheme
 
     private var destinationBuilder: MainTabRouteDestinationBuilder {
         MainTabRouteDestinationBuilder(
@@ -75,71 +74,59 @@ struct MainTabCoordinatorView: View {
     }
 
     private var visibleTabs: Set<AppRouteStore.RootTab> {
-        if usesDashboardHomeStyle {
-            return [.healthHome, .chat, .settings]
-        }
-        return [.healthHome, .chat, .nutrition, .fitness, .settings]
+        [.healthHome, .chat, .services, .settings]
     }
 
     var body: some View {
         CompatibleRouteNavigationContainer(path: routePath(routeStore.selectedTab)) {
-            TabView(selection: $routeStore.selectedTab) {
-                healthHomeTab
-                chatTab
-                if usesDashboardHomeStyle == false {
-                    nutritionTab
-                    fitnessTab
+            Group {
+                if routeStore.selectedTab == .settings {
+                    settingsTab
+                } else {
+                    TabView(selection: $routeStore.selectedTab) {
+                        healthHomeTab
+                        chatTab
+                        CareServicesView(home: homeViewModel, members: homeDependencies.memberContextStore,
+                                         dependencies: homeDependencies, session: session, openConsultation: startServiceConsultation)
+                            .tag(AppRouteStore.RootTab.services)
+                    }
+                    .tabViewStyle(.page(indexDisplayMode: .never))
                 }
-                settingsTab
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { tabToolbar }
+            .toolbarBackground(routeStore.selectedTab == .healthHome
+                ? (colorScheme == .dark ? Color(red: 0.08, green: 0.25, blue: 0.42) : Color(red: 0.4, green: 0.75, blue: 1))
+                : Color(uiColor: .systemBackground), for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
         } destination: { route in
             destinationBuilder.destination(route)
         }
-        .alert(L10n.text("chat.list.no_available_model.title"), isPresented: $showsChatNoModelAlert) {
-            Button(L10n.text("chat.list.no_available_model.action")) {
-                showsChatAPIKeysSettingsSheet = true
-            }
-            Button(L10n.text("common.cancel"), role: .cancel) {}
-        } message: {
-            Text(L10n.text("chat.list.no_available_model.message"))
-        }
-        .sheet(isPresented: $showsChatAPIKeysSettingsSheet) {
-            NavigationView {
-                APIKeysSettingsView(viewModel: aiSettingsViewModel)
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button(L10n.text("common.done")) {
-                                showsChatAPIKeysSettingsSheet = false
-                            }
-                        }
-                }
-            }
-        }
-        .onChange(of: session.isDeviceAccount) { isDeviceAccount in
+        .onChange(of: session.isDeviceAccount) { _, isDeviceAccount in
             if isDeviceAccount == false {
                 if case .deviceAccountUpgrade = homeViewModel.activeSheet {
                     homeViewModel.activeSheet = nil
                 }
             }
         }
-        .onChange(of: session.accountID) { _ in
+        .onChange(of: session.accountID) { _, _ in
+            consultationID = nil
             if session.isDeviceAccount == false {
                 if case .deviceAccountUpgrade = homeViewModel.activeSheet {
                     homeViewModel.activeSheet = nil
                 }
             }
         }
-        .onChange(of: homeStylePreferenceStore.style) { _ in
+        .onChange(of: homeStylePreferenceStore.style) { _, _ in
             ensureSelectedTabIsVisible()
         }
-        .onChange(of: routeStore.selectedTab) { _ in
+        .onChange(of: routeStore.selectedTab) { _, _ in
             ensureSelectedTabIsVisible()
         }
-        .onChange(of: routeStore.routes(for: .healthHome).isEmpty) { isEmpty in
-            guard isEmpty else { return }
-            homeSafeAreaRefreshRevision += 1
+
+        .onChange(of: chatStateStore.selectedThreadID) { _, id in
+            guard routeStore.selectedTab == .chat, consultationID != nil else { return }
+            consultationID = id
         }
         .onAppear {
             ensureSelectedTabIsVisible()
@@ -159,9 +146,6 @@ struct MainTabCoordinatorView: View {
                 classicHomeContainer
             }
         }
-        .tabItem {
-            Label(L10n.text("tab.health"), systemImage: "heart.fill")
-        }
         .tag(AppRouteStore.RootTab.healthHome)
     }
 
@@ -177,8 +161,6 @@ struct MainTabCoordinatorView: View {
             session: session,
             actionHandler: actionHandler,
             chatListViewModel: chatListViewModel,
-            currentSection: $homeSectionPreferenceStore.section,
-            safeAreaRefreshRevision: homeSafeAreaRefreshRevision,
             activeFullScreenCover: $activeHomeFullScreenCover
         )
         
@@ -200,7 +182,39 @@ struct MainTabCoordinatorView: View {
         )
     }
 
+    /// Start in the existing consultation tab. No automatic run before the user submits.
+    private func startServiceConsultation(_ mode: ChatQuickStartMode) async {
+        let epoch = chatStateStore.sessionEpoch
+        guard let id = await chatListViewModel.createQuickStartThread(mode: mode, source: "services"),
+              epoch == chatStateStore.sessionEpoch, routeStore.selectedTab == .services else { return }
+        if mode == .reportInterpretation {
+            chatStateStore.setDraft("", for: id)
+            chatStateStore.setConsultationMode(.report, for: id)
+        }
+        consultationID = id
+        routeStore.route(to: .chatList, replaceStack: true)
+    }
+
     private var chatTab: some View {
+        Group {
+            if let consultationID {
+                ChatView(
+                    threadID: consultationID, stateStore: chatStateStore,
+                    listViewModel: chatListViewModel, detailViewModel: chatDetailViewModel,
+                    knowledgeDependencies: knowledgeDependencies, knowledgeViewModel: knowledgeViewModel,
+                    taskManager: taskManager, homeViewModel: homeViewModel,
+                    aiSettingsViewModel: aiSettingsViewModel, autoSmallTaskCoordinator: chatAutoSmallTaskCoordinator,
+                    guideHomeDestinationBuilder: guideHomeDestinationBuilder, embeddedInCare: true,
+                    moduleActive: routeStore.selectedTab == .chat
+                )
+            } else {
+                conversationList
+            }
+        }
+        .tag(AppRouteStore.RootTab.chat)
+    }
+
+    private var conversationList: some View {
         ChatConversationListPage(
             stateStore: chatStateStore,
             listViewModel: chatListViewModel,
@@ -212,36 +226,12 @@ struct MainTabCoordinatorView: View {
             aiSettingsViewModel: aiSettingsViewModel,
             pushAdapter: pushAdapter,
             guideHomeDestinationBuilder: guideHomeDestinationBuilder,
+            isModuleActive: routeStore.selectedTab == .chat,
             onPresentChat: { request in
-                routeStore.route(to: .automaticChatThread(request.threadID))
+                guard routeStore.selectedTab == .chat else { return }
+                consultationID = request.threadID
             }
         )
-        .tabItem {
-            Label(L10n.text("tab.chat"), systemImage: "bubble.left.and.bubble.right.fill")
-        }
-        .tag(AppRouteStore.RootTab.chat)
-    }
-
-    private var nutritionTab: some View {
-        NutritionHomeView(
-            dependencies: homeDependencies.nutritionDependencies,
-            showsNavigationChrome: false
-        )
-        .tabItem {
-            Label(L10n.text("tab.nutrition"), systemImage: "fork.knife")
-        }
-        .tag(AppRouteStore.RootTab.nutrition)
-    }
-
-    private var fitnessTab: some View {
-        FitnessHomeView(
-            dependencies: homeDependencies.fitnessDependencies,
-            showsNavigationChrome: false
-        )
-        .tabItem {
-            Label(L10n.text("tab.fitness"), systemImage: "figure.run")
-        }
-        .tag(AppRouteStore.RootTab.fitness)
     }
 
     private var settingsTab: some View {
@@ -256,128 +246,55 @@ struct MainTabCoordinatorView: View {
                 homeViewModel.activeSheet = .deviceAccountUpgrade
             }
         )
-        .tabItem {
-            Label(L10n.text("tab.settings"), systemImage: "gearshape.fill")
-        }
-        .tag(AppRouteStore.RootTab.settings)
     }
 
 
 
     @ToolbarContentBuilder
     private var tabToolbar: some ToolbarContent {
+        if routeStore.selectedTab != .settings {
+            ToolbarItem(placement: .principal) { CareModuleHeader(routes: routeStore) }
+        }
+        if routeStore.selectedTab != .settings && routeStore.selectedTab != .chat {
+            ToolbarItem(placement: .topBarTrailing) {
+                MainNavigationLink {
+                    settingsTab
+                } label: {
+                    Image(systemName: "gearshape")
+                }.accessibilityLabel(L10n.text("settings.title"))
+            }
+        }
         switch routeStore.selectedTab {
         case .healthHome:
             ToolbarItem(placement: .topBarLeading) {
-                memberSelectorHeader
+                Button { homeViewModel.openFamilyArchiveEntry() } label: {
+                    Image(systemName: "person.2")
+                }.accessibilityLabel(L10n.text("home.archive.member"))
             }
-            ToolbarItem(placement: .topBarLeading) {
-                Button {
-                    homeViewModel.activeSheet = .addMember(.create())
-                } label: {
-                    Image(systemName: "plus")
-                }
-                .accessibilityLabel(L10n.text("home.members.add.title"))
-            }
-            healthHomeTrailingToolbar
         case .chat:
             ToolbarItem(placement: .topBarLeading) {
-                MainNavigationLink {
-                    KnowledgeLibraryView(
-                        dependencies: knowledgeDependencies,
-                        viewModel: knowledgeViewModel
-                    )
-                } label: {
-                    Image(systemName: "backpack.fill")
-                }
-                .accessibilityLabel(L10n.text("knowledge.library.title"))
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    Task { await createChatThread() }
-                } label: {
-                    Image(systemName: "plus.bubble")
-                }
-                .accessibilityLabel(L10n.text("chat.thread.new", fallback: "新建对话"))
-            }
-        case .nutrition:
-            nutritionToolbarItems
-        default:
-            ToolbarItem(placement: .automatic) {
-                EmptyView()
-            }
-        }
-    }
-
-    @ToolbarContentBuilder
-    private var healthHomeTrailingToolbar: some ToolbarContent {
-        if usesDashboardHomeStyle, homeSectionPreferenceStore.section == .nutrition {
-            nutritionToolbarItems
-        } else if usesDashboardHomeStyle, homeSectionPreferenceStore.section == .fitness {
-            ToolbarItem(placement: .topBarTrailing) {
-                EmptyView()
-            }
-        } else {
-            if session.isDeviceAccount {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        homeViewModel.activeSheet = .deviceAccountUpgrade
-                    } label: {
-                        Text(L10n.text("settings.account.device_not_linked"))
-                            .font(.subheadline.weight(.medium))
-                    }
-                    .accessibilityLabel(L10n.text("settings.account.device_not_linked"))
-                }
-            } else {
-                ToolbarItem(placement: .topBarTrailing) {
+                if consultationID != nil {
+                    Button { chatDetailViewModel.toolInteractionCoordinator.presentConversationList() } label: {
+                        Image(systemName: "line.3.horizontal")
+                    }.accessibilityLabel(L10n.text("chat.conversation_list.open"))
+                } else {
                     MainNavigationLink {
-                        SettingsView(
-                            viewModel: settingsViewModel,
-                            aiSettingsViewModel: aiSettingsViewModel,
-                            accountManagementViewModel: accountManagementViewModel,
-                            versionUpdateCoordinator: versionUpdateCoordinator,
-                            memberContextStore: homeDependencies.memberContextStore,
-                            session: session,
-                            onShowDeviceAccountUpgrade: {
-                                homeViewModel.activeSheet = .deviceAccountUpgrade
-                            }
-                        )
+                        KnowledgeLibraryView(dependencies: knowledgeDependencies, viewModel: knowledgeViewModel)
                     } label: {
-                        Image(systemName: "gearshape")
-                    }
-                    .accessibilityLabel(L10n.text("settings.title"))
+                        Image(systemName: "backpack.fill")
+                    }.accessibilityLabel(L10n.text("knowledge.library.title"))
                 }
             }
-        }
-    }
-
-    @ToolbarContentBuilder
-    private var nutritionToolbarItems: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
-            MainNavigationLink {
-                NutritionGoalView(
-                    goalUseCase: homeDependencies.nutritionDependencies.goalUseCase,
-                    memberID: nutritionResolvedMemberID,
-                    member: homeDependencies.nutritionDependencies.memberContextStore.context.selectedMember,
-                    onSaved: {
-                        NotificationCenter.default.post(name: .nutritionGoalDidSave, object: nil)
-                    }
-                )
-            } label: {
-                Image(systemName: "target")
+        case .services:
+            ToolbarItem(placement: .topBarLeading) { memberSelectorHeader }
+        case .settings:
+            ToolbarItem(placement: .topBarLeading) {
+                Button { routeStore.selectedTab = .healthHome } label: {
+                    Image(systemName: "chevron.backward")
+                }.accessibilityLabel(L10n.text("tab.archive"))
             }
-            .disabled(nutritionResolvedMemberID == 0)
-            .accessibilityLabel(L10n.text("nutrition.goal.title", fallback: "我的目标"))
-        }
-        ToolbarItem(placement: .topBarTrailing) {
-            MainNavigationLink {
-                NutritionHistoryView(
-                    mealRecordUseCase: homeDependencies.nutritionDependencies.mealRecordUseCase,
-                    memberID: nutritionResolvedMemberID
-                )
-            } label: {
-                Text(L10n.text("nutrition.history.entry"))
-            }
+        default:
+            ToolbarItem(placement: .automatic) { EmptyView() }
         }
     }
 
@@ -402,15 +319,7 @@ struct MainTabCoordinatorView: View {
                     triggerHaptic(style: .light)
                 }
             ) {
-                MemberSelectorChip(
-                    member: member,
-                    badgeText: MemberSelectorChip.badgeText(for: member),
-                    isSelected: false,
-                    variant: .compactToolbar,
-                    onSelect: {},
-                    onViewDetail: {},
-                    onShare: {}
-                )
+                Image(systemName: "person.crop.circle")
             }
             .accessibilityLabel(
                 String(
@@ -419,21 +328,6 @@ struct MainTabCoordinatorView: View {
                 )
             )
         }
-    }
-
-    private func createChatThread() async {
-        guard await chatDetailViewModel.hasAvailableChatModel() else {
-            showsChatNoModelAlert = true
-            return
-        }
-        pushAdapter.requestAuthorizationIfNotDetermined()
-        await chatListViewModel.createThread()
-        guard let threadID = chatStateStore.selectedThreadID else { return }
-        routeStore.route(to: .chatThread(threadID))
-    }
-
-    private var nutritionResolvedMemberID: Int {
-        homeDependencies.nutritionDependencies.memberContextStore.context.selectedMemberID ?? 0
     }
 
     private func triggerHaptic(style: UIImpactFeedbackGenerator.FeedbackStyle) {

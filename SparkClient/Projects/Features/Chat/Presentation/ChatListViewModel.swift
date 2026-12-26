@@ -170,7 +170,7 @@ final class ChatListViewModel: ObservableObject {
     /// 从医疗详情等外部上下文新建会话时使用显式成员，避免沿用首页当前成员。
     /// 新会话元数据由 ChatSyncSupervisor 后台同步，不阻塞进入会话。
     @discardableResult
-    func createThread(memberID: Int?, title: String) async -> UUID? {
+    func createThread(memberID: Int?, title: String, select: Bool = true) async -> UUID? {
         let epoch = stateStore.sessionEpoch
         let thread: ChatThread
         do {
@@ -183,7 +183,7 @@ final class ChatListViewModel: ObservableObject {
         await patchThread(thread.id)
         guard epoch == stateStore.sessionEpoch, !Task.isCancelled else { return nil }
         stateStore.markThreadAsNewlyCreated(thread.id)
-        stateStore.setSelectedThreadID(thread.id)
+        if select { stateStore.setSelectedThreadID(thread.id) }
         return thread.id
     }
 

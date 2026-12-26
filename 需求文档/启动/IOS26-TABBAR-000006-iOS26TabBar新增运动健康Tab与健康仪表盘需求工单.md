@@ -1,5 +1,7 @@
 # IOS26-TABBAR-000006：iOS26TabBar 新增运动健康 Tab 与健康仪表盘需求工单
 
+> 入口更新　运动健康已可从服务的日常健康分组和档案的运动睡眠分类打开。[查看现行服务流程](../家庭健康工作台/03-服务.md)。
+
 > 创建日期：2026-08-20  
 > 关联模块：IOS26TabBarView、AppRouteStore、MainTabCoordinatorView、HealthKit、体重/血氧/心率/睡眠/步数等健康指标、用户健康档案  
 > 关联代码：`SparkClient/Projects/App/Sources/App/IOS26TabBarView.swift`、`SparkClient/Projects/App/Sources/App/AppRouteStore.swift`、`SparkClient/Projects/Features/Nutrition/Presentation/EnergyBurn/NutritionEnergyBurnViews.swift`（热量消耗现有能力）、`SparkClient/Projects/Core/Health/`（苹果健康能力）  
